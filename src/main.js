@@ -6,6 +6,7 @@ import { updateEnemies } from './enemies.js';
 import { updateSpells, castPress, fusionPress, cycleSlot, setSlot, slots, ELEMENTS, ORDER, spellHud } from './spells.js';
 import { updateSummons, summon, summonHud } from './summons.js';
 import './ultimates.js';
+import './fusions.js';
 import { initZone, updateZone, zone, objective } from './zone.js';
 
 // ---------- Error box (shows crashes on screen; never blocks clicks) ----------
@@ -130,7 +131,7 @@ const SUM_KEYS = ['wolf', 'dragon', 'knight', 'titan'];
 SUM_KEYS.forEach((k) => { const el = $(`sum-${k}`); if (el) el.addEventListener('click', () => { if (G.playing && !G.paused) summon(k); }); });
 
 // ---------- Desktop input ----------
-document.addEventListener('pointerlockchange', () => { G.locked = document.pointerLockElement === canvas; if (G.locked) setPaused(false); else if (G.playing && !G.touch) setPaused(true); });
+document.addEventListener('pointerlockchange', () => { G.locked = document.pointerLockElement === canvas; if (G.locked) { if (!document.getElementById('el-wheel-open')) setPaused(false); } else if (G.playing && !G.touch) setPaused(true); });
 canvas.addEventListener('mousedown', (e) => {
   if (!G.playing || G.paused) return;
   if (!G.touch && !G.locked) requestLock();
