@@ -4,15 +4,12 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no" />
   <meta name="theme-color" content="#0b1020" />
-  <meta name="description" content="Riftbound — an anime-style dark fantasy action game that runs in the browser." />
   <title>Riftbound</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
-  <script type="importmap">
-    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
-  </script>
+  <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }</script>
 </head>
 <body>
   <canvas id="game" aria-label="Riftbound game view"></canvas>
@@ -20,25 +17,23 @@
 
   <section id="start-screen" class="screen">
     <div class="card">
-      <p class="kicker">Stage 1 · The Moonlit Forest</p>
+      <p class="kicker">Stage 3A · The Moonlit Forest</p>
       <h1>Riftbound</h1>
-      <p class="lead">Wren, a silver-haired rift hunter, must drive the wraiths from the old moonlit ruins.</p>
+      <p class="lead">Rifts are tearing open across the old ruins. Hold the plaza, wave after wave.</p>
       <button id="start-btn" class="big-btn">Enter</button>
       <div class="controls desktop-only">
-        <span><kbd>WASD</kbd> Move</span>
-        <span><kbd>Mouse</kbd> Camera</span>
-        <span><kbd>Left click</kbd> Attack</span>
-        <span><kbd>Shift</kbd> Dodge roll</span>
-        <span><kbd>Space</kbd> Jump</span>
-        <span><kbd>Esc</kbd> Pause</span>
+        <span><kbd>WASD</kbd> Move</span><span><kbd>Mouse</kbd> Camera</span>
+        <span><kbd>Click</kbd> Combo · hold: Wave</span><span><kbd>Shift</kbd> Roll · then click: Dash</span>
+        <span><kbd>C</kbd> Weapon skill</span><span><kbd>G</kbd> Rift grenade</span>
+        <span><kbd>Right click</kbd> Guard / parry</span><span><kbd>Q</kbd> Blade / blaster</span>
+        <span><kbd>Space</kbd> Jump</span><span><kbd>Esc</kbd> Pause</span>
       </div>
       <div class="controls touch-only">
-        <span><kbd>Left thumb</kbd> Move</span>
-        <span><kbd>Right thumb</kbd> Camera</span>
-        <span><kbd>Strike</kbd> Attack</span>
-        <span><kbd>Roll</kbd> Dodge</span>
+        <span><kbd>Left thumb</kbd> Move</span><span><kbd>Right thumb</kbd> Camera</span>
+        <span><kbd>Strike</kbd> Tap / hold</span><span><kbd>Roll</kbd> then Strike: Dash</span>
+        <span><kbd>Skill</kbd> Tap / hold</span><span><kbd>Guard</kbd> Hold to block</span>
       </div>
-      <p class="tip">Attack three times for a combo. Roll when a wraith's core turns orange.</p>
+      <p class="tip">Parry a wraith's bolt to send it back.</p>
       <p id="save-line" class="save-line"></p>
     </div>
   </section>
@@ -51,10 +46,8 @@
       <div class="quality">
         <p class="kicker">Graphics</p>
         <div class="qrow">
-          <button class="qbtn" data-q="auto">Auto</button>
-          <button class="qbtn" data-q="high">High</button>
-          <button class="qbtn" data-q="medium">Medium</button>
-          <button class="qbtn" data-q="low">Low</button>
+          <button class="qbtn" data-q="auto">Auto</button><button class="qbtn" data-q="high">High</button>
+          <button class="qbtn" data-q="medium">Medium</button><button class="qbtn" data-q="low">Low</button>
         </div>
         <p id="fps-readout" class="save-line">Measuring…</p>
       </div>
@@ -65,11 +58,18 @@
     <div class="bars">
       <div class="bar"><div id="hp-fill" class="fill hp"></div></div>
       <div id="st-bar" class="bar small"><div id="st-fill" class="fill st"></div></div>
+      <div class="loadout">
+        <button id="weapon-chip" class="chip"><span id="weapon-name">Blade</span><span id="heat" class="meter hidden"><i id="heat-fill"></i></span><kbd class="desktop-only">Q</kbd></button>
+        <div id="skill-chip" class="chip"><span id="skill-name">Flurry</span><span class="meter"><i id="skill-fill"></i></span><kbd class="desktop-only">C</kbd></div>
+        <div id="nade-chip" class="chip"><span>Grenade</span><span class="meter"><i id="nade-fill"></i></span><kbd class="desktop-only">G</kbd></div>
+      </div>
     </div>
+    <div id="wave" class="wave"></div>
     <div class="top-right">
       <div class="scrap"><span class="gem"></span><b id="scrap">0</b></div>
       <button id="pause-btn" class="round-btn" aria-label="Pause">II</button>
     </div>
+    <div id="crosshair" class="crosshair hidden"><i></i></div>
     <div id="combo" class="combo"></div>
     <div id="toast" class="toast"></div>
     <div id="hurt" class="hurt"></div>
@@ -77,14 +77,16 @@
   </div>
 
   <div id="touch-ui" class="hidden">
-    <div id="look-zone"></div>
-    <div id="stick-zone"></div>
+    <div id="look-zone"></div><div id="stick-zone"></div>
     <div id="stick-base"><div id="stick-knob"></div></div>
+    <button id="btn-skill" class="tbtn">Skill</button>
+    <button id="btn-nade" class="tbtn">Nade</button>
+    <button id="btn-block" class="tbtn">Guard</button>
     <button id="btn-jump" class="tbtn">Jump</button>
     <button id="btn-dodge" class="tbtn">Roll</button>
     <button id="btn-attack" class="tbtn">Strike</button>
   </div>
 
-  <script type="module" src="game.js"></script>
+  <script type="module" src="src/main.js"></script>
 </body>
 </html>
