@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="theme-color" content="#080d18" />
+  <meta name="description" content="Arcane Awakening — a first-person 3D magic-casting adventure." />
+  <title>Arcane Awakening</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="game-root">
+    <canvas id="game-canvas" aria-label="Arcane Awakening 3D game"></canvas>
+
+    <section id="boot-screen" class="screen visible">
+      <div class="title-mark"><span class="rune-star">✧</span> AN INTERACTIVE FANTASY <span class="rune-star">✧</span></div>
+      <h1>ARCANE<br /><em>AWAKENING</em></h1>
+      <p class="subtitle">The old magic is stirring. The island is calling.</p>
+      <div class="intro-rule"><span></span><b>✦</b><span></span></div>
+      <p class="story-copy">Three ancient runestones have vanished from the sanctuary.<br />Find them, master elemental fusion, and face what waits beyond the veil.</p>
+      <button id="start-button" class="main-button">ENTER THE REALM <span>➜</span></button>
+      <p class="micro-copy">BEST PLAYED ON DESKTOP · HEADPHONES RECOMMENDED</p>
+      <div class="boot-controls"><span><kbd>WASD</kbd> Move</span><span><kbd>MOUSE</kbd> Look</span><span><kbd>CLICK</kbd> Cast</span></div>
+    </section>
+
+    <section id="pause-screen" class="screen hidden">
+      <div class="glass-panel compact-panel">
+        <div class="eyebrow">THE REALM IS WAITING</div>
+        <h2>PAUSED</h2>
+        <p>Take a breath, spellcaster.</p>
+        <button id="resume-button" class="main-button">RESUME JOURNEY <span>➜</span></button>
+        <p class="micro-copy">Press ESC to release the cursor. Click resume to return.</p>
+      </div>
+    </section>
+
+    <section id="victory-screen" class="screen hidden">
+      <div class="glass-panel compact-panel victory-panel">
+        <div class="eyebrow">THE SANCTUARY REMEMBERS</div>
+        <h2>THE VEIL IS<br /><em>RESTORED</em></h2>
+        <p>You have rekindled the old magic. The island is safe… for now.</p>
+        <div class="final-stats"><span>ESSENCE GATHERED</span><strong id="final-score">0</strong></div>
+        <button id="again-button" class="main-button">PLAY AGAIN <span>↻</span></button>
+      </div>
+    </section>
+
+    <div id="hud" class="hidden" aria-live="polite">
+      <header class="hud-top">
+        <div class="brand-chip"><span class="brand-icon">✧</span><span>ARCANE <b>AWAKENING</b></span></div>
+        <div class="objective-card">
+          <div class="objective-label">CURRENT QUEST</div>
+          <div id="quest-title" class="quest-title">Find the three runestones</div>
+          <div id="quest-progress" class="quest-progress">Runestones attuned <b>0 / 3</b></div>
+        </div>
+        <div class="top-right">
+          <div class="essence-chip"><span>✦</span><div><small>ESSENCE</small><b id="score-value">000</b></div></div>
+          <button id="help-button" class="icon-button" title="Show controls">?</button>
+        </div>
+      </header>
+
+      <aside class="status-panel">
+        <div class="status-heading"><span>VITALITY</span><b id="health-text">100 / 100</b></div>
+        <div class="bar-track health-track"><div id="health-fill" class="bar-fill health-fill"></div></div>
+        <div class="status-heading mana-heading"><span>MANA</span><b id="mana-text">100 / 100</b></div>
+        <div class="bar-track"><div id="mana-fill" class="bar-fill mana-fill"></div></div>
+        <div class="level-row"><span>✧ <b id="level-value">ADEPT</b></span><span id="level-xp">0 / 100 XP</span></div>
+      </aside>
+
+      <div class="right-hints">
+        <div class="hint-line"><kbd>W A S D</kbd><span>Move</span></div>
+        <div class="hint-line"><kbd>SHIFT</kbd><span>Sprint</span></div>
+        <div class="hint-line"><kbd>SPACE</kbd><span>Jump</span></div>
+        <div class="hint-line"><kbd>E</kbd><span>Attune / interact</span></div>
+        <div class="hint-line"><kbd>1–4</kbd><span>Primary element</span></div>
+        <div class="hint-line"><kbd>SHIFT + 1–4</kbd><span>Secondary element</span></div>
+        <div class="hint-line"><kbd>CLICK</kbd><span>Cast fusion spell</span></div>
+      </div>
+
+      <div id="boss-panel" class="boss-panel hidden">
+        <div class="boss-title"><span>✦</span> THE HOLLOW WARDEN <span>✦</span></div>
+        <div class="boss-track"><div id="boss-fill"></div></div>
+      </div>
+
+      <div class="center-reticle"><span></span><i></i></div>
+      <div id="interact-hint" class="interact-hint hidden"><kbd>E</kbd><span>Attune runestone</span></div>
+      <div id="toast" class="toast"></div>
+      <div id="damage-flash" class="damage-flash"></div>
+
+      <div class="bottom-hud">
+        <div class="spell-loadout">
+          <div class="loadout-top"><span class="loadout-caption">ELEMENTAL FUSION</span><span class="loadout-sub">Choose two runes. Shape one spell.</span></div>
+          <div class="rune-slots">
+            <div class="rune-slot primary-slot"><small>PRIMARY <kbd>1–4</kbd></small><div class="rune-row"><span id="primary-glyph" class="rune-glyph fire">♨</span><div><b id="primary-name">FIRE</b><small id="primary-desc">Burning force</small></div></div></div>
+            <div class="fusion-symbol">+</div>
+            <div class="rune-slot secondary-slot"><small>SECONDARY <kbd>SHIFT + 1–4</kbd></small><div class="rune-row"><span id="secondary-glyph" class="rune-glyph storm">ϟ</span><div><b id="secondary-name">STORM</b><small id="secondary-desc">Focused energy</small></div></div></div>
+            <div class="spell-result"><small>FUSION SPELL</small><b id="fusion-name">TEMPEST SPARK</b><span id="fusion-desc">A charged bolt that erupts on impact.</span></div>
+          </div>
+          <div class="cast-footer"><span><kbd>LMB</kbd> CAST</span><span id="cast-status">READY</span><span class="cooldown-track"><i id="cooldown-fill"></i></span></div>
+        </div>
+        <div class="mini-map-wrap"><canvas id="mini-map" width="128" height="128"></canvas><div class="map-caption">SANCTUARY ISLE</div></div>
+      </div>
+
+      <div id="controls-modal" class="controls-modal hidden">
+        <div class="controls-box">
+          <button id="close-help" class="close-help">×</button>
+          <div class="eyebrow">FIELD NOTES</div><h3>CONTROLS & MAGIC</h3>
+          <div class="controls-grid">
+            <span><kbd>W A S D</kbd> Move</span><span><kbd>MOUSE</kbd> Look around</span>
+            <span><kbd>SHIFT</kbd> Sprint</span><span><kbd>SPACE</kbd> Jump</span>
+            <span><kbd>1 2 3 4</kbd> Set primary rune</span><span><kbd>SHIFT + 1 2 3 4</kbd> Set secondary rune</span>
+            <span><kbd>LEFT CLICK</kbd> Cast spell</span><span><kbd>E</kbd> Attune a runestone</span>
+            <span><kbd>ESC</kbd> Pause / release mouse</span>
+          </div>
+          <p>Matching elements create focused spells. Different elements fuse into powerful area effects. Try every pairing.</p>
+          <button id="close-help-button" class="main-button small-button">BACK TO THE REALM</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="loading-note" class="loading-note">WAKING THE ANCIENT REALM…</div>
+  </div>
+
+  <script type="module" src="game.js"></script>
+</body>
+</html>
