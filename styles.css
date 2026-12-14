@@ -95,3 +95,18 @@ kbd{font-family:inherit;font-size:11px;font-weight:800;color:var(--ink);white-sp
 #btn-summon.down{transform:translateX(-50%) scale(.92)}
 .summon-pop{position:absolute;left:50%;bottom:66px;transform:translateX(-50%);display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px;border-radius:14px;background:rgba(8,12,24,.85);border:1px solid rgba(255,210,122,.4)}
 .summon-pop button{font:800 13px 'Cinzel',Georgia,serif;color:var(--ink);background:rgba(255,210,122,.12);border:1px solid rgba(255,210,122,.5);border-radius:10px;padding:10px 14px;touch-action:none}
+/* Stage 3D: objective, boss bar, upgrades */
+.wave{display:none}
+.center-top{position:absolute;left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);display:grid;gap:8px;justify-items:center;width:min(520px,60vw)}
+.objective{font:700 13px 'Nunito',system-ui,sans-serif;color:var(--ink);background:rgba(8,12,24,.6);border:1px solid var(--line);border-radius:10px;padding:5px 12px;text-align:center}
+.boss{width:100%;text-align:center}
+.boss-name{font:800 15px 'Cinzel',Georgia,serif;letter-spacing:.12em;color:#ffd9c0;text-shadow:0 0 10px rgba(255,122,26,.6)}
+.boss-track{height:12px;margin-top:5px;border-radius:7px;background:rgba(30,10,10,.75);border:1px solid rgba(255,162,58,.5);overflow:hidden}
+#boss-fill{height:100%;width:100%;background:linear-gradient(90deg,#8a2222,#ff7a1a);box-shadow:0 0 10px rgba(255,122,26,.6);transition:width .15s}
+.armor-track{height:4px;margin:3px auto 0;width:70%;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}
+#boss-armor{height:100%;width:100%;background:#c8cfdc;transition:width .15s}
+.up-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid rgba(159,243,255,.08);text-align:left}
+.up-info{display:grid;gap:2px}.up-info b{font:800 13px 'Cinzel',Georgia,serif;color:var(--ink)}.up-info span{font-size:12px;color:var(--muted)}
+.pips{display:flex;gap:4px;margin-top:2px}.pips i{width:14px;height:5px;border-radius:3px;background:rgba(255,255,255,.12)}.pips i.on{background:var(--cyan);box-shadow:0 0 6px var(--cyan)}
+.qbtn:disabled{opacity:.4;cursor:default}
+@media (max-width:600px){.center-top{top:64px;width:80vw}.objective{font-size:11px}}
