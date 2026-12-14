@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no" />
-  <meta name="theme-color" content="#5fb4ff" />
-  <meta name="description" content="Riftbound — a bright low-poly third-person action game that runs in the browser." />
+  <meta name="theme-color" content="#0b1020" />
+  <meta name="description" content="Riftbound — an anime-style dark fantasy action game that runs in the browser." />
   <title>Riftbound</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
   <script type="importmap">
     { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
@@ -20,10 +20,10 @@
 
   <section id="start-screen" class="screen">
     <div class="card">
-      <p class="kicker">Stage 1 · Prototype</p>
+      <p class="kicker">Stage 1 · The Moonlit Forest</p>
       <h1>Riftbound</h1>
-      <p class="lead">Wren, a scavenger with an energy blade, must clear the rift-spawn from the old plaza.</p>
-      <button id="start-btn" class="big-btn">Play</button>
+      <p class="lead">Wren, a silver-haired rift hunter, must drive the wraiths from the old moonlit ruins.</p>
+      <button id="start-btn" class="big-btn">Enter</button>
       <div class="controls desktop-only">
         <span><kbd>WASD</kbd> Move</span>
         <span><kbd>Mouse</kbd> Camera</span>
@@ -35,10 +35,10 @@
       <div class="controls touch-only">
         <span><kbd>Left thumb</kbd> Move</span>
         <span><kbd>Right thumb</kbd> Camera</span>
-        <span><kbd>Hit</kbd> Attack</span>
+        <span><kbd>Strike</kbd> Attack</span>
         <span><kbd>Roll</kbd> Dodge</span>
       </div>
-      <p class="tip">Tap attack 3 times for a combo. Dodge when enemies flash orange.</p>
+      <p class="tip">Attack three times for a combo. Roll when a wraith's core turns orange.</p>
       <p id="save-line" class="save-line"></p>
     </div>
   </section>
@@ -82,7 +82,7 @@
     <div id="stick-base"><div id="stick-knob"></div></div>
     <button id="btn-jump" class="tbtn">Jump</button>
     <button id="btn-dodge" class="tbtn">Roll</button>
-    <button id="btn-attack" class="tbtn">Hit</button>
+    <button id="btn-attack" class="tbtn">Strike</button>
   </div>
 
   <script type="module" src="game.js"></script>
