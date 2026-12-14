@@ -4,13 +4,15 @@ import { heightAt, grass, sky, updateWorld } from './world.js';
 import { player, updatePlayer, animateHero } from './hero.js';
 import { updateEnemies, updateWaves } from './enemies.js';
 import { updateSpells, castPress, fusionPress, cycleSlot, setSlot, slots, ELEMENTS, ORDER, spellHud } from './spells.js';
+import { updateSummons, summon, summonHud } from './summons.js';
+import './ultimates.js';
 
 // ---------- Save ----------
 const SAVE_KEY = 'riftbound-save-v2';
 const save = { scrap: 0, bestCombo: 0, bestWave: 0, quality: 'auto', slots: { a: 'fire', b: 'frost' } };
 try { Object.assign(save, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } catch (e) { /* storage unavailable */ }
 const writeSave = () => { try { save.slots = { ...slots }; localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* ignore */ } };
-G.scrap = save.scrap;
+G.scrap = save.scrap; G.dark = 0; G.darkT = 0;
 if (save.slots && ELEMENTS[save.slots.a] && ELEMENTS[save.slots.b]) { setSlot('a', save.slots.a); setSlot('b', save.slots.b); }
 
 // ---------- Device ----------
@@ -61,7 +63,7 @@ function buildPicker() {
 $('save-line').textContent = save.scrap > 0 ? `Rift shards: ${save.scrap} · Best combo: ${save.bestCombo} · Best wave: ${save.bestWave}` : '';
 function releaseHeld() { for (const k of Object.keys(keys)) keys[k] = false; stick.x = stick.y = 0; input.mouseAtk = input.touchAtk = input.mouseBlock = input.touchBlock = input.keySkill = input.touchSkill = false; }
 function setPaused(v) {
-  if (!G.playing) return; G.paused = v; $('pause-screen').classList.toggle('hidden', !v);
+  if (!G.playing) return; G.paused = v; $('pause-screen').classList.toggle('hidden', !v); $('summon-pop').classList.add('hidden');
   if (v) { releaseHeld(); buildPicker(); $('pause-stats').textContent = `Wave ${G.wave} · Rift shards: ${G.scrap} · Best combo: ${save.bestCombo}`; writeSave(); }
 }
 function requestLock() { if (G.touch) return; try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) { /* unsupported */ } }
@@ -75,6 +77,8 @@ $('pause-btn').addEventListener('click', () => setPaused(true));
 $('weapon-chip').addEventListener('click', () => { if (G.playing && !G.paused) input.swap = true; });
 $('spell-a').addEventListener('click', () => { if (G.playing && !G.paused) cycleSlot('a'); });
 $('spell-b').addEventListener('click', () => { if (G.playing && !G.paused) cycleSlot('b'); });
+const SUM_KEYS = ['wolf', 'dragon', 'knight', 'titan'];
+SUM_KEYS.forEach((k) => $(`sum-${k}`).addEventListener('click', () => { if (G.playing && !G.paused) summon(k); }));
 
 // ---------- Desktop input ----------
 document.addEventListener('pointerlockchange', () => { G.locked = document.pointerLockElement === canvas; if (G.locked) setPaused(false); else if (G.playing && !G.touch) setPaused(true); });
@@ -101,6 +105,7 @@ addEventListener('keydown', (e) => {
   if (k === 'KeyV') fusionPress();
   if (k === 'KeyZ') cycleSlot('a');
   if (k === 'KeyX') cycleSlot('b');
+  const d = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(k); if (d >= 0) summon(SUM_KEYS[d]);
 });
 addEventListener('keyup', (e) => { keys[e.code] = false; if (e.code === 'KeyC') input.keySkill = false; });
 addEventListener('blur', releaseHeld);
@@ -122,6 +127,8 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && G.p
   bind('btn-skill', () => { input.skill = true; input.touchSkill = true; }, () => { input.touchSkill = false; });
   bind('btn-dodge', () => { input.dodge = true; }); bind('btn-jump', () => { input.jump = true; }); bind('btn-nade', () => { input.grenade = true; });
   bind('btn-spa', () => castPress('a')); bind('btn-spb', () => castPress('b')); bind('btn-fuse', () => fusionPress());
+  bind('btn-summon', () => $('summon-pop').classList.toggle('hidden'));
+  document.querySelectorAll('#summon-pop button').forEach((b) => b.addEventListener('pointerdown', (e) => { e.preventDefault(); summon(b.dataset.s); $('summon-pop').classList.add('hidden'); }));
 }
 
 // ---------- Camera ----------
@@ -153,6 +160,7 @@ function updateHud(dt) {
   }
   if (hud.fu !== S.fusion.name) { hud.fu = S.fusion.name; $('fu-name').textContent = S.fusion.name; }
   $('fu-fill').style.width = `${(1 - clamp(S.fusion.cd, 0, 1)) * 100}%`; $('fusion-chip').classList.toggle('ready', S.fusion.cd <= 0 && p.mana >= S.fusion.cost);
+  for (const s of summonHud()) { $(`sf-${s.key}`).style.width = `${(1 - clamp(s.cd, 0, 1)) * 100}%`; $(`sum-${s.key}`).classList.toggle('ready', s.cd <= 0 && !s.busy); }
   $('crosshair').classList.toggle('hidden', !(p.weapon === 'blaster' && !G.touch && G.locked && !G.paused));
   $('lock-hint').classList.toggle('hidden', G.touch || G.paused || G.locked);
 }
@@ -165,12 +173,14 @@ function frame() {
   const active = G.playing && !G.paused; let dt = 0;
   if (active) { if (G.hitstop > 0) G.hitstop -= real; else dt = real; }
   if (!G.paused) G.time += real;
-  if (dt > 0) { updatePlayer(dt); updateEnemies(dt); updateSpells(dt); updateWaves(dt); }
+  if (dt > 0) { updatePlayer(dt); updateEnemies(dt); updateSpells(dt); updateSummons(dt); updateWaves(dt); }
   const fxDt = G.paused ? 0 : (G.hitstop > 0 ? real * 0.15 : real);
   updateFx(fxDt); animateHero(G.playing ? dt : real);
   if (!G.paused) updateWorld(real, player.pos);
   if (!G.playing) cam.yaw += real * 0.12;
-  G.skyFlash = Math.max(0, G.skyFlash - real * 1.6); scene.fog.color.copy(BG).lerp(G.skyCol, G.skyFlash * 0.4); hemi.intensity = 2.4 + G.skyFlash * 3;
+  G.skyFlash = Math.max(0, G.skyFlash - real * 1.6); G.dark = damp(G.dark, G.darkT, 2.5, real);
+  scene.fog.color.copy(BG).lerp(G.skyCol, G.skyFlash * 0.4).multiplyScalar(1 - 0.75 * G.dark);
+  hemi.intensity = (2.4 + G.skyFlash * 3) * (1 - 0.7 * G.dark); renderer.toneMappingExposure = LOOK.exposure * (1 - 0.35 * G.dark); sky.material.color.setScalar(1 - 0.8 * G.dark);
   updateCamera(real); updateNumbers(real); updateHud(real);
   sky.position.copy(camera.position); renderer.render(scene, camera);
 }
