@@ -17,23 +17,27 @@
 
   <section id="start-screen" class="screen">
     <div class="card">
-      <p class="kicker">Stage 3A · The Moonlit Forest</p>
+      <p class="kicker">Stage 3C · Summons and Ultimates</p>
       <h1>Riftbound</h1>
       <p class="lead">Rifts are tearing open across the old ruins. Hold the plaza, wave after wave.</p>
       <button id="start-btn" class="big-btn">Enter</button>
       <div class="controls desktop-only">
         <span><kbd>WASD</kbd> Move</span><span><kbd>Mouse</kbd> Camera</span>
         <span><kbd>Click</kbd> Combo · hold: Wave</span><span><kbd>Shift</kbd> Roll · then click: Dash</span>
+        <span><kbd>E</kbd> / <kbd>R</kbd> Spell A / B</span><span><kbd>V</kbd> or E+R Fusion</span>
+        <span><kbd>Z</kbd> / <kbd>X</kbd> Change A / B</span><span><kbd>1</kbd>–<kbd>4</kbd> Summons</span>
         <span><kbd>C</kbd> Weapon skill</span><span><kbd>G</kbd> Rift grenade</span>
         <span><kbd>Right click</kbd> Guard / parry</span><span><kbd>Q</kbd> Blade / blaster</span>
-        <span><kbd>Space</kbd> Jump</span><span><kbd>Esc</kbd> Pause</span>
+        <span><kbd>Space</kbd> Jump</span><span><kbd>Esc</kbd> Pause · spell picker</span>
       </div>
       <div class="controls touch-only">
         <span><kbd>Left thumb</kbd> Move</span><span><kbd>Right thumb</kbd> Camera</span>
         <span><kbd>Strike</kbd> Tap / hold</span><span><kbd>Roll</kbd> then Strike: Dash</span>
-        <span><kbd>Skill</kbd> Tap / hold</span><span><kbd>Guard</kbd> Hold to block</span>
+        <span><kbd>A</kbd> / <kbd>B</kbd> Spells</span><span><kbd>Fuse</kbd> Fusion</span>
+        <span><kbd>Summon</kbd> Pick a summon</span><span><kbd>Guard</kbd> Hold to block</span>
+        <span><kbd>Tap spell display</kbd> Change element</span><span><kbd>II</kbd> Pause · spell picker</span>
       </div>
-      <p class="tip">Parry a wraith's bolt to send it back.</p>
+      <p class="tip">Void + Light = ★ Eclipse · Fire + Earth = ★ Meteor</p>
       <p id="save-line" class="save-line"></p>
     </div>
   </section>
@@ -43,6 +47,12 @@
       <h2>Paused</h2>
       <p id="pause-stats" class="lead"></p>
       <button id="resume-btn" class="big-btn">Resume</button>
+      <div class="quality">
+        <p class="kicker">Spell slots</p>
+        <div class="slot-row"><span>A</span><div id="pick-a" class="pick"></div></div>
+        <div class="slot-row"><span>B</span><div id="pick-b" class="pick"></div></div>
+        <p id="pick-fusion" class="save-line"></p>
+      </div>
       <div class="quality">
         <p class="kicker">Graphics</p>
         <div class="qrow">
@@ -58,10 +68,22 @@
     <div class="bars">
       <div class="bar"><div id="hp-fill" class="fill hp"></div></div>
       <div id="st-bar" class="bar small"><div id="st-fill" class="fill st"></div></div>
+      <div id="mn-bar" class="bar small"><div id="mn-fill" class="fill mn"></div></div>
       <div class="loadout">
         <button id="weapon-chip" class="chip"><span id="weapon-name">Blade</span><span id="heat" class="meter hidden"><i id="heat-fill"></i></span><kbd class="desktop-only">Q</kbd></button>
         <div id="skill-chip" class="chip"><span id="skill-name">Flurry</span><span class="meter"><i id="skill-fill"></i></span><kbd class="desktop-only">C</kbd></div>
         <div id="nade-chip" class="chip"><span>Grenade</span><span class="meter"><i id="nade-fill"></i></span><kbd class="desktop-only">G</kbd></div>
+      </div>
+      <div class="loadout">
+        <button id="spell-a" class="chip"><span id="sa-dot" class="dot"></span><span id="sa-name">Flame Burst</span><span class="meter"><i id="sa-fill"></i></span><kbd class="desktop-only">E</kbd></button>
+        <button id="spell-b" class="chip"><span id="sb-dot" class="dot"></span><span id="sb-name">Frost Nova</span><span class="meter"><i id="sb-fill"></i></span><kbd class="desktop-only">R</kbd></button>
+        <div id="fusion-chip" class="chip fusion"><span id="fu-name">Thermal Shock</span><span class="meter"><i id="fu-fill"></i></span><kbd class="desktop-only">V</kbd></div>
+      </div>
+      <div class="loadout">
+        <button id="sum-wolf" class="chip sum"><span>Moon Wolf</span><span class="meter"><i id="sf-wolf"></i></span><kbd class="desktop-only">1</kbd></button>
+        <button id="sum-dragon" class="chip sum"><span>Dragon</span><span class="meter"><i id="sf-dragon"></i></span><kbd class="desktop-only">2</kbd></button>
+        <button id="sum-knight" class="chip sum"><span>Knight</span><span class="meter"><i id="sf-knight"></i></span><kbd class="desktop-only">3</kbd></button>
+        <button id="sum-titan" class="chip sum"><span>Titan</span><span class="meter"><i id="sf-titan"></i></span><kbd class="desktop-only">4</kbd></button>
       </div>
     </div>
     <div id="wave" class="wave"></div>
@@ -79,12 +101,20 @@
   <div id="touch-ui" class="hidden">
     <div id="look-zone"></div><div id="stick-zone"></div>
     <div id="stick-base"><div id="stick-knob"></div></div>
+    <button id="btn-spb" class="tbtn">B</button>
+    <button id="btn-spa" class="tbtn">A</button>
+    <button id="btn-fuse" class="tbtn">Fuse</button>
     <button id="btn-skill" class="tbtn">Skill</button>
     <button id="btn-nade" class="tbtn">Nade</button>
     <button id="btn-block" class="tbtn">Guard</button>
     <button id="btn-jump" class="tbtn">Jump</button>
     <button id="btn-dodge" class="tbtn">Roll</button>
     <button id="btn-attack" class="tbtn">Strike</button>
+    <button id="btn-summon" class="tbtn">Summon</button>
+    <div id="summon-pop" class="summon-pop hidden">
+      <button data-s="wolf">Moon Wolf</button><button data-s="dragon">Dragon</button>
+      <button data-s="knight">Knight</button><button data-s="titan">Titan</button>
+    </div>
   </div>
 
   <script type="module" src="src/main.js"></script>
