@@ -8,12 +8,12 @@ import { updateSummons, summon, summonHud } from './summons.js';
 import './ultimates.js';
 import { initZone, updateZone, zone, objective } from './zone.js';
 
-// ---------- Error box (shows crashes on screen, near the top) ----------
+// ---------- Error box (shows crashes on screen; never blocks clicks) ----------
 let lastErr = '';
 function showError(err, extra = '') {
   const msg = ((err && (err.stack || err.message)) || String(err)) + (extra ? '\n' + extra : ''); if (msg === lastErr) return; lastErr = msg; console.error(err, extra);
   let box = document.getElementById('err-box');
-  if (!box) { box = document.createElement('pre'); box.id = 'err-box'; box.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:170px;width:min(900px,90vw);max-height:35vh;overflow:auto;z-index:9999;background:rgba(40,0,10,.92);color:#ffd0d8;font:12px/1.4 monospace;padding:10px;border-radius:8px;white-space:pre-wrap;pointer-events:auto'; document.body.appendChild(box); }
+  if (!box) { box = document.createElement('pre'); box.id = 'err-box'; box.style.cssText = 'position:fixed;right:8px;bottom:80px;width:min(560px,60vw);max-height:30vh;overflow:hidden;z-index:9999;background:rgba(40,0,10,.9);color:#ffd0d8;font:11px/1.4 monospace;padding:8px 10px;border-radius:8px;white-space:pre-wrap;pointer-events:none'; document.body.appendChild(box); }
   box.textContent = 'Error (send this to Claude):\n' + msg.split('\n').slice(0, 8).join('\n');
 }
 function step(fn) { try { fn(); } catch (e) { showError(e); } }
@@ -117,7 +117,8 @@ function requestLock() { if (G.touch) return; try { const r = canvas.requestPoin
 $('start-btn').addEventListener('click', () => {
   G.playing = true; G.paused = false; G.hitstop = 0; $('start-screen').classList.add('hidden'); $('hud').classList.remove('hidden');
   if (G.touch) $('touch-ui').classList.remove('hidden'); else requestLock();
-  cam.yaw = player.facing + Math.PI; cam.pitch = 0.35; perf.grace = 2; G.toast(objective(), 3.5);
+  cam.yaw = player.facing + Math.PI; cam.pitch = 0.35; perf.grace = 2;
+  step(() => G.toast(objective(), 3.5));
 });
 $('resume-btn').addEventListener('click', () => { setPaused(false); requestLock(); });
 $('pause-btn').addEventListener('click', () => setPaused(true));
