@@ -8,13 +8,13 @@ import { updateSummons, summon, summonHud } from './summons.js';
 import './ultimates.js';
 import { initZone, updateZone, zone, objective } from './zone.js';
 
-// ---------- Error box (shows crashes on screen) ----------
+// ---------- Error box (shows crashes on screen, near the top) ----------
 let lastErr = '';
-function showError(err) {
-  const msg = (err && (err.stack || err.message)) || String(err); if (msg === lastErr) return; lastErr = msg; console.error(err);
+function showError(err, extra = '') {
+  const msg = ((err && (err.stack || err.message)) || String(err)) + (extra ? '\n' + extra : ''); if (msg === lastErr) return; lastErr = msg; console.error(err, extra);
   let box = document.getElementById('err-box');
-  if (!box) { box = document.createElement('pre'); box.id = 'err-box'; box.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;max-height:40vh;overflow:auto;z-index:9999;background:rgba(40,0,10,.92);color:#ffd0d8;font:12px/1.4 monospace;padding:10px;border-radius:8px;white-space:pre-wrap'; document.body.appendChild(box); }
-  box.textContent = 'Error (send this to Claude):\n' + msg.split('\n').slice(0, 6).join('\n');
+  if (!box) { box = document.createElement('pre'); box.id = 'err-box'; box.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:170px;width:min(900px,90vw);max-height:35vh;overflow:auto;z-index:9999;background:rgba(40,0,10,.92);color:#ffd0d8;font:12px/1.4 monospace;padding:10px;border-radius:8px;white-space:pre-wrap;pointer-events:auto'; document.body.appendChild(box); }
+  box.textContent = 'Error (send this to Claude):\n' + msg.split('\n').slice(0, 8).join('\n');
 }
 function step(fn) { try { fn(); } catch (e) { showError(e); } }
 addEventListener('error', (e) => showError(e.error || e.message));
@@ -25,7 +25,7 @@ const SAVE_KEY = 'riftbound-save-v3';
 const save = { scrap: 0, bestCombo: 0, quality: 'auto', slots: { a: 'fire', b: 'frost' }, up: {}, zone: { arenas: [false, false, false], sentinel: false, golem: false } };
 try { Object.assign(save, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } catch (e) { /* storage unavailable */ }
 const writeSave = () => { try { save.scrap = G.scrap; save.slots = { ...slots }; localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* ignore */ } };
-G.scrap = save.scrap || 0; G.dark = 0; G.darkT = 0; G.skyFlash = G.skyFlash || 0; G.shake = G.shake || 0; G.hitstop = G.hitstop || 0; G.saveZone = writeSave;
+G.scrap = save.scrap || 0; G.dark = 0; G.darkT = 0; G.skyFlash = G.skyFlash || 0; G.shake = G.shake || 0; G.hitstop = 0; G.time = G.time || 0; G.saveZone = writeSave;
 if (save.slots && ELEMENTS[save.slots.a] && ELEMENTS[save.slots.b]) { setSlot('a', save.slots.a); setSlot('b', save.slots.b); }
 
 // ---------- Upgrades ----------
@@ -115,7 +115,7 @@ function setPaused(v) {
 }
 function requestLock() { if (G.touch) return; try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) { /* unsupported */ } }
 $('start-btn').addEventListener('click', () => {
-  G.playing = true; $('start-screen').classList.add('hidden'); $('hud').classList.remove('hidden');
+  G.playing = true; G.paused = false; G.hitstop = 0; $('start-screen').classList.add('hidden'); $('hud').classList.remove('hidden');
   if (G.touch) $('touch-ui').classList.remove('hidden'); else requestLock();
   cam.yaw = player.facing + Math.PI; cam.pitch = 0.35; perf.grace = 2; G.toast(objective(), 3.5);
 });
@@ -191,16 +191,17 @@ let camDist = 6.8, camYaw = player.facing + Math.PI, camPitch = 0.35;
 function updateCamera(dt) {
   if (Number.isFinite(cam.yaw)) camYaw = cam.yaw; else cam.yaw = camYaw;
   if (Number.isFinite(cam.pitch)) camPitch = clamp(cam.pitch, -0.25, 1.15); cam.pitch = camPitch;
-  if (!Number.isFinite(camT.x) || camT.distanceTo(player.pos) > 30) camT.copy(player.pos).setY(player.pos.y + 1.4);
+  if (!Number.isFinite(camT.x + camT.y + camT.z) || camT.distanceTo(player.pos) > 30) camT.copy(player.pos).setY(player.pos.y + 1.4);
   const kx = 1 - Math.exp(-12 * dt), ky = 1 - Math.exp(-8 * dt);
   camT.x += (player.pos.x - camT.x) * kx; camT.z += (player.pos.z - camT.z) * kx; camT.y += (player.pos.y + 1.4 - camT.y) * ky;
   const want = zone.boss && zone.boss.alive && zone.boss.type === 'golem' ? 9.5 : 6.8;
-  camDist += (want - camDist) * (1 - Math.exp(-2 * dt));
+  camDist += (want - camDist) * (1 - Math.exp(-2 * dt)); if (!Number.isFinite(camDist)) camDist = 6.8;
   const cp = Math.cos(camPitch);
   camera.position.set(camT.x + Math.sin(camYaw) * cp * camDist, camT.y + Math.sin(camPitch) * camDist, camT.z + Math.cos(camYaw) * cp * camDist);
   const floor = heightAt(camera.position.x, camera.position.z) + 0.6; if (camera.position.y < floor) camera.position.y = floor;
-  camera.lookAt(camT.x, camT.y + 0.4, camT.z);
+  if (!Number.isFinite(G.shake)) G.shake = 0;
   if (G.shake > 0.002) { camera.position.x += (Math.random() - 0.5) * G.shake; camera.position.y += (Math.random() - 0.5) * G.shake; G.shake *= Math.exp(-10 * dt); }
+  camera.lookAt(camT.x, camT.y + 0.4, camT.z);
   if (cam.target && cam.target.copy) cam.target.copy(camT);
 }
 
@@ -234,12 +235,41 @@ function updateHud(dt) {
   $('lock-hint').classList.toggle('hidden', G.touch || G.paused || G.locked);
 }
 
+// ---------- Safety: repair broken state so the screen never freezes ----------
+const SPAWN = new THREE.Vector3(0, 0, 6);
+function sanitizeState() {
+  if (!(G.hitstop >= 0) || G.hitstop > 0.3) G.hitstop = 0;
+  if (!Number.isFinite(G.time)) G.time = 0;
+  if (!Number.isFinite(player.pos.x + player.pos.y + player.pos.z)) { player.pos.set(SPAWN.x, heightAt(SPAWN.x, SPAWN.z), SPAWN.z); player.vel.set(0, 0, 0); player.vy = 0; showError(new Error('Player position became invalid and was reset')); }
+  if (!Number.isFinite(player.vel.x + player.vel.z)) player.vel.set(0, 0, 0);
+  if (!Number.isFinite(player.vy)) player.vy = 0;
+}
+function removeBrokenObjects() {
+  const bad = [];
+  scene.traverse((o) => {
+    if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite)) return;
+    const g = o.geometry, m = o.material;
+    if (!g || !m || (!o.isSprite && (!g.attributes || !g.attributes.position)) || !Number.isFinite(o.position.x + o.position.y + o.position.z) || !Number.isFinite(o.scale.x + o.scale.y + o.scale.z)) bad.push(o);
+  });
+  bad.forEach((o) => { if (o.parent) o.parent.remove(o); });
+  return bad.length;
+}
+function safeRender() {
+  try { renderer.render(scene, camera); }
+  catch (e) {
+    const n = removeBrokenObjects();
+    showError(e, `Removed ${n} broken object(s) from the scene.`);
+    try { renderer.render(scene, camera); } catch (e2) { showError(e2, 'Render still failing after cleanup.'); }
+  }
+}
+
 // ---------- Main loop ----------
 const clock = new THREE.Clock(), BG = new THREE.Color(LOOK.fog ?? 0x0b1020);
 const BASE_EXP = renderer.toneMappingExposure || 1, BASE_HEMI = hemi.intensity || 2.4;
 function frame() {
   requestAnimationFrame(frame);
   const raw = clock.getDelta(), real = Math.min(raw, 0.05); trackPerf(raw);
+  step(sanitizeState);
   const active = G.playing && !G.paused; let dt = 0;
   if (active) { if (G.hitstop > 0) G.hitstop -= real; else dt = real; }
   if (!G.paused) G.time += real;
@@ -249,13 +279,14 @@ function frame() {
   if (!G.paused) step(() => updateWorld(real, player.pos));
   if (!G.playing) cam.yaw = (Number.isFinite(cam.yaw) ? cam.yaw : 0) + real * 0.12;
   step(() => {
-    G.skyFlash = Math.max(0, (G.skyFlash || 0) - real * 1.6); G.dark = damp(G.dark || 0, G.darkT || 0, 2.5, real);
+    G.skyFlash = Math.max(0, (G.skyFlash || 0) - real * 1.6); G.dark = damp(G.dark || 0, G.darkT || 0, 2.5, real); if (!Number.isFinite(G.dark)) G.dark = 0;
     if (scene.fog) { scene.fog.color.copy(BG); if (G.skyCol) scene.fog.color.lerp(G.skyCol, G.skyFlash * 0.4); scene.fog.color.multiplyScalar(1 - 0.75 * G.dark); }
     hemi.intensity = (BASE_HEMI + G.skyFlash * 3) * (1 - 0.7 * G.dark);
     renderer.toneMappingExposure = BASE_EXP * (1 - 0.35 * G.dark);
     if (sky.material && sky.material.color) sky.material.color.setScalar(1 - 0.8 * G.dark);
   });
   step(() => updateCamera(real)); step(() => updateNumbers(real)); step(() => updateHud(real));
-  step(() => { sky.position.copy(camera.position); renderer.render(scene, camera); });
+  step(() => { sky.position.copy(camera.position); });
+  safeRender();
 }
 frame();
