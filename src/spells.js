@@ -360,3 +360,7 @@ export function updateSpells(dt) {
   if (powerT > 0) { powerT -= dt; if (powerT <= 0) power = 1; }
   updStatuses(dt);
 }
+
+
+// ===== Stage 3C hooks used by ultimates.js =====
+export function registerFusion(key, def) { FUSIONS[key] = def; }
