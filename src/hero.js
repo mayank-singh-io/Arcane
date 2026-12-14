@@ -458,3 +458,8 @@ export function animateHero(dt) {
   if (guarding) { h.barrier.scale.setScalar(damp(h.barrier.scale.x, 1, 18, dt)); h.bFill.rotation.z += dt * 0.8; h.bFill.material.opacity = 0.16 + p.barrierFlash * 0.4 + (p.stateT < 0.2 ? 0.15 : 0); h.bEdge.material.opacity = 0.75 + p.barrierFlash * 0.25; }
   else h.barrier.visible = false;
 }
+// ===== Stage 3B hooks used by spells.js =====
+export const POSES = { P0, X, S1, S2, AHI, CL, LOW, UPPER, OVER, DOWN, HOLDUP, BL, PUMP, LOBW, LOBT, GUARD };
+export { prep, findTarget, wantDir, coreOf, faceTarget };
+export function canAct() { const p = player; return p.state === 'move' || p.state === 'block' || (p.state === 'action' && p.act.t >= p.act.def.cancelAt); }
+export function playAction(def, faceRange) { if (!canAct()) return false; ACTS.__custom = def; startAction('__custom', faceRange); return true; }
