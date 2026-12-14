@@ -1,5 +1,5 @@
 import { THREE, V, TAU, clamp, lerp, damp, angleDamp, easeOut, rnd, G, LOOK, scene, camera, toon, basic, glowMat, mesh, GEO, makeShadow } from './core.js';
-import { GL, SM, R, sp, burst, addFx, tick, after, flash, lightPulse, shock, ringFacing, slashMark, decal, cracks, magicCircle, popNumber } from './fx.js';
+import { GL, SM, R, sp, burst, addFx, flash, shock, ringFacing, slashMark, decal, cracks, magicCircle, popNumber } from './fx.js';
 import { heightAt, pushOut, isFree, PLAY_RADIUS } from './world.js';
 
 const MG = LOOK.magenta, EMB = LOOK.ember;
@@ -42,13 +42,12 @@ function buildHound() {
   for (const [x, z] of [[0.22, 0.42], [-0.22, 0.42], [0.22, -0.48], [-0.22, -0.48]]) { const l = new THREE.Group(); l.position.set(x, 0.66, z); body.add(l); mesh(new THREE.CylinderGeometry(0.08, 0.06, 0.58, 8), C1, l, 0, -0.29, 0, { ol: 1.07 }); mesh(GEO.sph, C2, l, 0, -0.6, 0.05, { scale: [0.085, 0.05, 0.11], ol: 1.08 }); legs.push(l); }
   [[0.38, 1.12, 0.18], [0.15, 1.16, 0.24], [-0.1, 1.14, 0.2], [-0.35, 1.08, 0.16], [-0.58, 1.0, 0.12]].forEach(([z, y, s]) => mesh(new THREE.OctahedronGeometry(0.1, 0), cry, body, 0, y, z, { rot: [-0.4, 0, 0], scale: [s * 4, s * 11, s * 4] }));
   const tail = new THREE.Group(); tail.position.set(0, 0.92, -0.78); body.add(tail); mesh(new THREE.ConeGeometry(0.08, 0.5, 8), C1, tail, 0, 0.12, -0.2, { rot: [-1.15, 0, 0], ol: 1.08 });
-  root.scale.setScalar(0.9);
   return { root, body, head, jaw, legs, tail, chest, mats: [C1, C2], eye, coreH: 0.95 };
 }
 function buildBrute() {
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   const d1 = toon(0x30313a, { emissive: 0x000000 }), d2 = toon(0x40414c, { emissive: 0x000000 }), horn = toon(0x5fd06a, { emissive: 0x1f6a2a, emissiveIntensity: 0.55 }), eye = basic(0xffb03a);
-  const torso = mesh(dd(0.56), d1, body, 0, 0.98, 0, { scale: [1.25, 1, 1.05], rot: [0.35, 0, 0], ol: 1.04 });
+  mesh(dd(0.56), d1, body, 0, 0.98, 0, { scale: [1.25, 1, 1.05], rot: [0.35, 0, 0], ol: 1.04 });
   for (const s of [1, -1]) { mesh(dd(0.27), d2, body, s * 0.3, 0.42, -0.22, { ol: 1.06 }); mesh(dd(0.22), d1, body, s * 0.32, 0.13, -0.08, { scale: [1, 0.6, 1.35], ol: 1.07 }); }
   const arms = [];
   for (const s of [1, -1]) { const a = new THREE.Group(); a.position.set(s * 0.66, 1.22, 0.12); body.add(a); mesh(dd(0.36), d2, a, 0, 0, 0, { ol: 1.05 }); mesh(dd(0.28), d1, a, s * 0.14, -0.4, 0.18, { scale: [0.9, 1.35, 0.9], ol: 1.06 }); const fist = mesh(dd(0.36), d2, a, s * 0.18, -0.86, 0.38, { ol: 1.05 }); arms.push({ a, fist }); }
@@ -56,16 +55,16 @@ function buildBrute() {
   mesh(dd(0.36), d1, head, 0, 0, 0, { scale: [1.15, 0.85, 1], ol: 1.05 }); mesh(new THREE.BoxGeometry(0.52, 0.1, 0.16), d2, head, 0, 0.1, 0.27, { rot: [0.3, 0, 0], ol: 1.07 }); mesh(new THREE.BoxGeometry(0.42, 0.14, 0.24), d2, head, 0, -0.18, 0.18, { ol: 1.07 });
   for (const s of [1, -1]) { mesh(new THREE.BoxGeometry(0.11, 0.04, 0.02), eye, head, s * 0.12, 0.02, 0.32, { rot: [0, 0, s * 0.3] }); mesh(new THREE.ConeGeometry(0.09, 0.32, 6), horn, head, s * 0.27, 0.28, -0.05, { rot: [-0.45, 0, -s * 0.55], ol: 1.08 }); mesh(new THREE.ConeGeometry(0.05, 0.22, 6), horn, head, s * 0.38, 0.5, -0.14, { rot: [-0.6, 0, s * 0.15], ol: 1.1 }); }
   [[0, 1.45, -0.15], [0.18, 1.35, -0.35], [-0.16, 1.3, -0.4]].forEach(([x, y, z]) => mesh(new THREE.ConeGeometry(0.06, 0.32, 6), horn, body, x, y, z, { rot: [-0.8, 0, x], ol: 1.1 }));
-  root.scale.setScalar(1.15);
-  return { root, body, head, arms, torso, mats: [d1, d2], eye, coreH: 1.25 };
+  return { root, body, head, arms, mats: [d1, d2], eye, coreH: 1.25 };
 }
 
 // ================= Types =================
 const TYPES = {
-  wraith: { hp: 60, speed: 3.2, radius: 0.6, mass: 1, shards: 5, build: buildWraith, ai: aiWraith, anim: animWraith },
-  hound: { hp: 36, speed: 6.5, radius: 0.55, mass: 0.8, shards: 4, build: buildHound, ai: aiHound, anim: animHound },
-  brute: { hp: 150, speed: 2.4, radius: 0.95, mass: 3, shards: 10, build: buildBrute, ai: aiBrute, anim: animBrute, blasterRes: 0.4, poise: 45 },
+  wraith: { hp: 60, speed: 3.2, radius: 0.6, mass: 1, shards: 5, scale: 1, build: buildWraith, ai: aiWraith, anim: animWraith },
+  hound: { hp: 36, speed: 6.5, radius: 0.55, mass: 0.8, shards: 4, scale: 0.9, build: buildHound, ai: aiHound, anim: animHound },
+  brute: { hp: 150, speed: 2.4, radius: 0.95, mass: 3, shards: 10, scale: 1.15, build: buildBrute, ai: aiBrute, anim: animBrute, blasterRes: 0.4, poise: 45, upRes: 2.5, barY: 1.3, barS: 1.4 },
 };
+export function registerType(name, def) { TYPES[name] = def; }
 const barBgGeo = new THREE.PlaneGeometry(1, 0.14), barFillGeo = new THREE.PlaneGeometry(0.92, 0.08); barFillGeo.translate(0.46, 0, 0);
 const barMats = { bg: new THREE.MeshBasicMaterial({ color: 0x0b1020 }), fill: new THREE.MeshBasicMaterial({ color: 0xff4f6a }) };
 export const enemies = G.enemies;
@@ -74,32 +73,35 @@ export function spawnEnemy(type, x, z, hpScale = 1) {
   const T = TYPES[type], m = T.build();
   const e = Object.assign(m, { type, T, hp: Math.round(T.hp * hpScale), maxHp: Math.round(T.hp * hpScale), radius: T.radius, mass: T.mass, alive: true, state: 'spawn', t: 0, cool: 1, flash: 0, stun: 0,
     pos: m.root.position, vel: new V(), lift: 0, vy: 0, facing: Math.random() * TAU, phase: Math.random() * 5, spawnT: 0.8, poise: T.poise || 0, circleDir: Math.random() < 0.5 ? 1 : -1,
-    boltCd: rnd(1, 3), poundCd: 3, chargeCd: 4, hitDone: false, shadow: makeShadow(T.radius * 1.1), glow: null });
-  e.pos.set(x, heightAt(x, z), z); e.root.scale.multiplyScalar(0.01); e.baseScale = type === 'hound' ? 0.9 : type === 'brute' ? 1.15 : 1;
+    boltCd: rnd(1, 3), poundCd: 3, chargeCd: 4, hitDone: false, shadow: makeShadow(T.radius * 1.1) });
+  e.pos.set(x, heightAt(x, z), z); e.baseScale = T.scale || 1; e.root.scale.setScalar(0.01);
   e.stunFor = (t, nx, nz) => { e.stun = Math.max(e.stun, t); e.state = 'hurt'; e.t = 0; e.hitDone = true; e.vel.x -= nx * 7 / e.mass; e.vel.z -= nz * 7 / e.mass; e.flash = 0.2; };
   const bar = new THREE.Group(); bar.add(new THREE.Mesh(barBgGeo, barMats.bg)); const fill = new THREE.Mesh(barFillGeo, barMats.fill); fill.position.set(-0.46, 0, 0.002); bar.add(fill); bar.visible = false; scene.add(bar);
   e.bar = bar; e.barFill = fill; scene.add(e.root);
   magicCircle(scene, new V(x, e.pos.y + 0.07, z), false, MG, 1.0, 1.2 * e.baseScale); burst(GL, e.pos.clone().setY(e.pos.y + 0.5), R.mag, 24, { speed: 3, up: 3, life: 0.8, size: [0.2, 0.05], grav: -2 });
   enemies.push(e); return e;
 }
-function removeEnemy(e) { scene.remove(e.root, e.bar, e.shadow); const i = enemies.indexOf(e); if (i >= 0) enemies.splice(i, 1); }
+function removeEnemy(e) { scene.remove(e.root, e.bar, e.shadow); if (e.warn) scene.remove(e.warn); const i = enemies.indexOf(e); if (i >= 0) enemies.splice(i, 1); }
+export function clearEnemies(filter) { for (const e of enemies.slice()) if (!filter || filter(e)) { e.alive = false; removeEnemy(e); } }
 
 export function hurtEnemy(e, dmg, o = {}) {
   if (!e.alive) return;
-  let amt = dmg; let resisted = false; if (o.kind === 'blaster' && e.T.blasterRes) { amt *= e.T.blasterRes; resisted = true; }
+  let amt = dmg * ((G.mods && G.mods[o.kind]) || 1), resisted = false;
+  if (o.kind === 'blaster' && e.T.blasterRes) { amt *= e.T.blasterRes; resisted = true; }
+  if (e.T.dmgMul) amt *= e.T.dmgMul(e);
   const crit = Math.random() < 0.12; amt = Math.max(1, Math.round(amt * (crit ? 1.5 : 1)));
   e.hp -= amt; e.flash = 0.12;
   const kb = (o.push || 0) / e.mass; if (o.dir) { e.vel.x += o.dir.x * kb; e.vel.z += o.dir.z * kb; }
-  if (o.up) e.vy = o.up / (e.type === 'brute' ? 2.5 : 1);
-  if (e.type === 'brute') { e.poise -= amt * (o.heavy ? 1.5 : 1); if (e.poise <= 0 || o.launch) { e.poise = e.T.poise; stagger(e, 0.7); } }
-  else if (!o.light && (e.state !== 'lunge' && e.state !== 'dash' || o.heavy)) stagger(e, o.heavy ? 0.5 : 0.32);
+  if (o.up) e.vy = o.up / (e.T.upRes || 1);
+  if (e.T.poise) { e.poise -= amt * (o.heavy ? 1.5 : 1); if (e.poise <= 0 || (o.launch && !e.T.boss)) { e.poise = e.T.poise; if (e.T.onBreak) e.T.onBreak(e); else stagger(e, 0.7); } }
+  else if (!o.light && ((e.state !== 'lunge' && e.state !== 'dash') || o.heavy)) stagger(e, o.heavy ? 0.5 : 0.32);
   const p = new V(e.pos.x, e.pos.y + e.coreH, e.pos.z), col = o.color || LOOK.cyan;
   burst(GL, p, R.spark, o.light ? 3 : 9, { speed: 8, life: 0.3, size: [0.1, 0.03] }); burst(GL, p, R.mag, o.light ? 2 : 6, { speed: 5, up: 2, life: 0.5, size: [0.14, 0.04], grav: 10 });
   if (!o.light) flash(p, col, 0.9); if (o.ang != null) slashMark(p, o.ang, col);
   popNumber(p, String(amt), crit ? 'big' : resisted ? 'resist' : o.light ? 'small' : '');
   if (e.hp <= 0) killEnemy(e);
 }
-function stagger(e, t) { e.state = 'hurt'; e.t = 0; e.hurtT = t; e.hitDone = true; if (e.warn) { e.warn.material.opacity = 0; } }
+function stagger(e, t) { e.state = 'hurt'; e.t = 0; e.hurtT = t; e.hitDone = true; if (e.warn) e.warn.material.opacity = 0; }
 function killEnemy(e) {
   e.alive = false; const p = new V(e.pos.x, e.pos.y + e.coreH, e.pos.z);
   burst(GL, p, R.mag, 26, { speed: 9, up: 4, life: 0.8, size: [0.2, 0.06], grav: 14 }); burst(GL, p, R.cyan, 8, { speed: 3, up: 6, life: 1.1, size: [0.12, 0.03], grav: -1 });
@@ -110,7 +112,6 @@ function killEnemy(e) {
 }
 
 // ================= Shared AI helpers =================
-const tv = new V();
 function toPlayer(e) { const p = G.player, dx = p.pos.x - e.pos.x, dz = p.pos.z - e.pos.z, d = Math.hypot(dx, dz) || 1e-3; return { d, x: dx / d, z: dz / d, alive: p.state !== 'dead' }; }
 function walk(e, mx, mz, speed, dt, turn = 8) { const l = Math.hypot(mx, mz) || 1; e.pos.x += mx / l * speed * dt; e.pos.z += mz / l * speed * dt; e.facing = angleDamp(e.facing, Math.atan2(mx, mz), turn, dt); }
 function face(e, x, z, k, dt) { e.facing = angleDamp(e.facing, Math.atan2(x, z), k, dt); }
@@ -122,7 +123,7 @@ function hitPlayerIf(e, range, cone, dmg, o = {}) {
 }
 const telegraph = (e, k) => { e.tele = k; };
 
-// ---- Wraith: claw lunge up close, homing rift bolts at range ----
+// ---- Wraith ----
 function aiWraith(e, dt, ctx) {
   const P = toPlayer(e); e.boltCd -= dt; let tilt = 0;
   switch (e.state) {
@@ -132,7 +133,8 @@ function aiWraith(e, dt, ctx) {
       if (P.d < 2.6 && e.cool <= 0 && ctx.tokens > 0) { ctx.tokens--; e.state = 'windup'; e.t = 0; break; }
       if (P.d > 6 && P.d < 13 && e.boltCd <= 0 && ctx.tokens > 0) { ctx.tokens--; e.state = 'cast'; e.t = 0; break; }
       if (P.d < 4.5 && (e.cool > 0 || ctx.tokens <= 0)) walk(e, -P.z * e.circleDir - (P.d < 2.6 ? P.x : 0), P.x * e.circleDir - (P.d < 2.6 ? P.z : 0), 2.2, dt);
-      else walk(e, P.x, P.z, e.T.speed, dt); tilt = 0.15; break;
+      else walk(e, P.x, P.z, e.T.speed, dt);
+      tilt = 0.15; break;
     case 'windup': face(e, P.x, P.z, 10, dt); telegraph(e, e.t / 0.6); tilt = -0.35 * Math.min(1, e.t / 0.6);
       if (e.t >= 0.6) { e.state = 'lunge'; e.t = 0; e.lx = P.x; e.lz = P.z; e.hitDone = false; } break;
     case 'lunge': { tilt = 0.6; const s = lerp(13, 4, Math.min(1, e.t / 0.26)); e.pos.x += e.lx * s * dt; e.pos.z += e.lz * s * dt; telegraph(e, 1);
@@ -177,7 +179,7 @@ function updateBolts(dt) {
   }
 }
 
-// ---- Hound: fast pack hunter, telegraphed dash bite ----
+// ---- Hound ----
 function aiHound(e, dt, ctx) {
   const P = toPlayer(e); let tilt = 0;
   switch (e.state) {
@@ -204,7 +206,7 @@ function animHound(e, dt) {
   e.chest.scale.y = 0.38 * (1 + Math.sin(e.phase * 4) * 0.04); const k = e.tele || 0; e.eye.color.setHex(k > 0 ? (k > 0.6 ? 0xffffff : EMB) : MG);
 }
 
-// ---- Brute: slow, tanky; punch, charge and telegraphed ground pound ----
+// ---- Brute ----
 function aiBrute(e, dt, ctx) {
   const P = toPlayer(e); e.poundCd -= dt; e.chargeCd -= dt;
   switch (e.state) {
@@ -230,9 +232,9 @@ function aiBrute(e, dt, ctx) {
 function animBrute(e, dt) {
   e.wph = (e.wph || 0) + dt * 6 * (e.walking || 0);
   e.body.rotation.z = Math.sin(e.wph) * 0.06 * Math.min(1, e.walking || 0); e.body.position.y = Math.abs(Math.sin(e.wph)) * 0.05;
-  let aL = 0, aR = 0, lean = 0;
-  if (e.state === 'punch') { const t = e.t; aR = t < 0.7 ? -0.9 * (t / 0.7) + 0.9 * 0 : t < 0.85 ? lerp(0.9, -1.6, (t - 0.7) / 0.15) : -1.6 * (1 - (t - 0.85) / 0.65); if (t < 0.7) aR = 0.9 * (t / 0.7); lean = t > 0.7 && t < 1.2 ? 0.3 : -0.1; }
-  else if (e.state === 'pound') { const t = e.t; aL = aR = t < 1.0 ? -2.6 * easeOut(t / 1.0) : lerp(-2.6, -0.3, Math.min(1, (t - 1.0) / 0.12)); lean = t < 1.0 ? -0.25 : 0.4; }
+  let aL = 0, aR = 0, lean = 0; const t = e.t;
+  if (e.state === 'punch') { aR = t < 0.7 ? 0.9 * (t / 0.7) : t < 0.85 ? lerp(0.9, -1.6, (t - 0.7) / 0.15) : -1.6 * Math.max(0, 1 - (t - 0.85) / 0.65); lean = t > 0.7 && t < 1.2 ? 0.3 : -0.1; }
+  else if (e.state === 'pound') { aL = aR = t < 1.0 ? -2.6 * easeOut(t / 1.0) : lerp(-2.6, -0.3, Math.min(1, (t - 1.0) / 0.12)); lean = t < 1.0 ? -0.25 : 0.4; }
   else if (e.state === 'charging' || e.state === 'chargeUp') { aL = aR = 0.6; lean = 0.45; }
   else if (e.state === 'hurt') lean = -0.3;
   e.arms[0].a.rotation.x = damp(e.arms[0].a.rotation.x, aL, 14, dt); e.arms[1].a.rotation.x = damp(e.arms[1].a.rotation.x, aR, 14, dt);
@@ -241,13 +243,14 @@ function animBrute(e, dt) {
 }
 
 // ================= Update all =================
+const ATTACK_STATES = ['windup', 'lunge', 'cast', 'punch', 'pound', 'chargeUp', 'charging'];
 export function updateEnemies(dt) {
-  const ctx = { tokens: 3 - enemies.filter((e) => e.alive && e.type !== 'hound' && ['windup', 'lunge', 'cast', 'punch', 'pound', 'chargeUp', 'charging'].includes(e.state)).length,
+  const ctx = { tokens: 3 - enemies.filter((e) => e.alive && (e.type === 'wraith' || e.type === 'brute') && ATTACK_STATES.includes(e.state)).length,
     hTokens: 3 - enemies.filter((e) => e.alive && e.type === 'hound' && ['windup', 'dash'].includes(e.state)).length };
   for (const e of enemies) {
     if (!e.alive) continue;
     e.t += dt; e.phase += dt; e.flash = Math.max(0, e.flash - dt); e.cool = Math.max(0, e.cool - dt);
-    if (e.spawnT > 0) { e.spawnT -= dt; e.root.scale.setScalar(e.baseScale * easeOut(1 - Math.max(0, e.spawnT) / 0.8) + 0.01); if (e.spawnT <= 0) { e.state = 'idle'; } placeExtras(e); continue; }
+    if (e.spawnT > 0) { e.spawnT -= dt; e.root.scale.setScalar(e.baseScale * easeOut(1 - Math.max(0, e.spawnT) / 0.8) + 0.01); if (e.spawnT <= 0) { e.state = 'idle'; e.t = 0; } placeExtras(e); continue; }
     if (e.stun > 0) { e.stun -= dt; telegraph(e, 0); if (Math.random() < 0.4) { const a = G.time * 8; sp(GL, e.pos.x + Math.cos(a) * 0.45, e.pos.y + e.coreH + 0.9, e.pos.z + Math.sin(a) * 0.45, 0, 0.3, 0, R.storm, 0.3, 0.12, 0.03, 1, 0, 1); } if (e.stun <= 0) { e.state = 'chase'; e.t = 0; e.cool = 0.4; } }
     else if (e.state === 'hurt') { telegraph(e, 0); if (e.t >= (e.hurtT || 0.32)) { e.state = 'chase'; e.t = 0; e.cool = Math.max(e.cool, 0.3); } }
     else e.T.ai(e, dt, ctx);
@@ -259,31 +262,30 @@ export function updateEnemies(dt) {
     e.mats.forEach((m) => { if (fl) { m.emissive.setRGB(1, 1, 1); m.emissiveIntensity = 0.8; } else if (k > 0) { m.emissive.setHex(EMB); m.emissiveIntensity = 0.15 + k * 0.35 * (0.6 + 0.4 * Math.sin(e.t * 30)); } else if (e.stun > 0) { m.emissive.setHex(0xc9a8ff); m.emissiveIntensity = 0.3; } else m.emissiveIntensity = 0; });
     placeExtras(e);
   }
-  // Separation: enemies from each other and from the player.
   const pl = G.player;
   for (let i = 0; i < enemies.length; i++) { const a = enemies[i]; if (!a.alive) continue;
-    for (let j = i + 1; j < enemies.length; j++) { const b = enemies[j]; if (!b.alive) continue; const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, d = Math.hypot(dx, dz), min = a.radius + b.radius; if (d < min && d > 1e-3) { const push = (min - d) / 2; a.pos.x -= dx / d * push; a.pos.z -= dz / d * push; b.pos.x += dx / d * push; b.pos.z += dz / d * push; } }
-    if (!pl.phasing) { const px = a.pos.x - pl.pos.x, pz = a.pos.z - pl.pos.z, pd = Math.hypot(px, pz), min = a.radius + 0.45; if (pd < min && pd > 1e-3) { a.pos.x = pl.pos.x + px / pd * min; a.pos.z = pl.pos.z + pz / pd * min; } } }
+    for (let j = i + 1; j < enemies.length; j++) { const b = enemies[j]; if (!b.alive) continue; const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, d = Math.hypot(dx, dz), min = a.radius + b.radius; if (d < min && d > 1e-3) { const push = (min - d) / 2, wa = b.mass / (a.mass + b.mass), wb = 1 - wa; a.pos.x -= dx / d * push * 2 * wa; a.pos.z -= dz / d * push * 2 * wa; b.pos.x += dx / d * push * 2 * wb; b.pos.z += dz / d * push * 2 * wb; } }
+    if (!pl.phasing) { const px = a.pos.x - pl.pos.x, pz = a.pos.z - pl.pos.z, pd = Math.hypot(px, pz), min = a.radius + 0.45; if (pd < min && pd > 1e-3) { if (a.mass > 5) { pl.pos.x = a.pos.x - px / pd * min; pl.pos.z = a.pos.z - pz / pd * min; } else { a.pos.x = pl.pos.x + px / pd * min; a.pos.z = pl.pos.z + pz / pd * min; } } } }
   updateBolts(dt);
 }
 function placeExtras(e) {
   const gy = heightAt(e.pos.x, e.pos.z);
   e.shadow.position.set(e.pos.x, gy + 0.04, e.pos.z); e.shadow.scale.setScalar(e.radius * 1.1 / (1 + e.lift * 0.4));
-  const show = e.alive && e.hp < e.maxHp; e.bar.visible = show;
-  if (show) { e.bar.position.set(e.pos.x, e.pos.y + e.coreH + (e.type === 'brute' ? 1.3 : 1.0), e.pos.z); e.bar.quaternion.copy(camera.quaternion); e.barFill.scale.x = Math.max(0.001, e.hp / e.maxHp); e.bar.scale.setScalar(e.type === 'brute' ? 1.4 : 1); }
+  const show = e.alive && e.hp < e.maxHp && !e.T.noBar; e.bar.visible = show;
+  if (show) { e.bar.position.set(e.pos.x, e.pos.y + e.coreH + (e.T.barY ?? 1.0), e.pos.z); e.bar.quaternion.copy(camera.quaternion); e.barFill.scale.x = Math.max(0.001, e.hp / e.maxHp); e.bar.scale.setScalar(e.T.barS ?? 1); }
   if (e.warn) e.warn.position.set(e.pos.x, gy + 0.05, e.pos.z);
 }
 
-// ================= Waves (temporary until the zone arrives in 3D) =================
+// ================= Endless waves (after the zone is cleared) =================
 const WAVES = [['wraith', 'wraith', 'wraith'], ['hound', 'hound', 'hound', 'wraith'], ['brute', 'wraith', 'wraith'], ['hound', 'hound', 'hound', 'brute'], ['wraith', 'wraith', 'brute', 'hound', 'hound']];
-const W = { queue: [], spawnT: 0, between: 2.5, active: false };
+const W = { queue: [], spawnT: 0, between: 2.5, active: false, hp: 1 };
 export function updateWaves(dt) {
   if (W.queue.length) { W.spawnT -= dt; if (W.spawnT <= 0) { W.spawnT = 0.45; const pt = spawnPoint(); spawnEnemy(W.queue.shift(), pt.x, pt.z, W.hp); } return; }
   if (W.active && enemies.every((e) => !e.alive)) { W.active = false; W.between = 4; G.toast(`Wave ${G.wave} cleared`); G.player.hp = Math.min(G.player.maxHp, G.player.hp + 20); }
   if (!W.active) { W.between -= dt; if (W.between <= 0) {
     G.wave++; const n = G.wave; let list;
     if (n <= WAVES.length) list = WAVES[n - 1].slice(); else { const pool = ['wraith', 'wraith', 'hound', 'hound', 'brute']; list = []; for (let i = 0; i < Math.min(8, 4 + Math.floor(n / 2)); i++) list.push(pool[Math.floor(Math.random() * pool.length)]); }
-    W.hp = 1 + Math.max(0, n - 5) * 0.08; W.queue = list; W.spawnT = 0.2; W.active = true; G.toast(`Wave ${n}`, 1.8);
+    W.hp = 1 + Math.max(0, n - 3) * 0.1; W.queue = list; W.spawnT = 0.2; W.active = true; G.toast(`Endless rift · wave ${n}`, 1.8);
   } }
 }
 function spawnPoint() {
@@ -291,4 +293,3 @@ function spawnPoint() {
   for (let i = 0; i < 40; i++) { const a = Math.random() * TAU, r = rnd(13, 24), x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r; if (Math.hypot(x, z) > PLAY_RADIUS - 4 || !isFree(x, z, 1.4)) continue; return { x, z }; }
   return { x: rnd(-20, 20), z: rnd(-20, 20) };
 }
-export function resetWaves() { for (const e of enemies.slice()) removeEnemy(e); G.wave = 0; W.queue = []; W.active = false; W.between = 2.5; }
