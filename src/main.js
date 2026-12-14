@@ -1,26 +1,28 @@
-import { THREE, V, clamp, damp, G, LOOK, $, renderer, scene, camera, hemi, input, keys, stick, cam, canvas } from './core.js';
+import { THREE, clamp, damp, G, LOOK, $, renderer, scene, camera, hemi, input, keys, stick, cam, canvas } from './core.js';
 import { updateFx, updateNumbers, setPointScale } from './fx.js';
 import { heightAt, grass, sky, updateWorld } from './world.js';
-import { player, hero, updatePlayer, animateHero, swapWeapon } from './hero.js';
+import { player, updatePlayer, animateHero } from './hero.js';
 import { updateEnemies, updateWaves } from './enemies.js';
+import { updateSpells, castPress, fusionPress, cycleSlot, setSlot, slots, ELEMENTS, ORDER, spellHud } from './spells.js';
 
 // ---------- Save ----------
 const SAVE_KEY = 'riftbound-save-v2';
-const save = { scrap: 0, bestCombo: 0, bestWave: 0, quality: 'auto' };
+const save = { scrap: 0, bestCombo: 0, bestWave: 0, quality: 'auto', slots: { a: 'fire', b: 'frost' } };
 try { Object.assign(save, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } catch (e) { /* storage unavailable */ }
-const writeSave = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* ignore */ } };
+const writeSave = () => { try { save.slots = { ...slots }; localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* ignore */ } };
 G.scrap = save.scrap;
+if (save.slots && ELEMENTS[save.slots.a] && ELEMENTS[save.slots.b]) { setSlot('a', save.slots.a); setSlot('b', save.slots.b); }
 
 // ---------- Device ----------
 function setTouch(on) { G.touch = on; document.body.classList.toggle('touch', on); if (on && G.playing) $('touch-ui').classList.remove('hidden'); }
 setTouch(matchMedia('(pointer: coarse)').matches);
 addEventListener('touchstart', () => { if (!G.touch) setTouch(true); }, { passive: true });
 
-// ---------- HUD helpers (other modules call these through G) ----------
+// ---------- HUD helpers shared through G ----------
 let toastTimer = 0;
 G.toast = (text, time = 2.4) => { const el = $('toast'); el.textContent = text; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), time * 1000); };
 G.flashHurt = () => { const el = $('hurt'); el.classList.add('on'); setTimeout(() => el.classList.remove('on'), 60); };
-G.bump = (id) => { const el = $(id); el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); };
+G.bump = (id) => { const el = $(id); if (!el) return; el.classList.remove('bump', 'empty'); void el.offsetWidth; el.classList.add(id.endsWith('bar') ? 'empty' : 'bump'); };
 const combo = { n: 0, t: 0 };
 G.addCombo = (n) => { combo.n += n; combo.t = 2.4; if (combo.n >= 2) { const el = $('combo'); el.textContent = `${combo.n} hits`; el.classList.add('show'); el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); } if (combo.n > save.bestCombo) save.bestCombo = combo.n; };
 G.resetCombo = () => { combo.n = 0; combo.t = 0; $('combo').classList.remove('show'); };
@@ -43,15 +45,24 @@ function trackPerf(raw) {
   if (fps < 45) { const i = QUALITY_ORDER.indexOf(qualityLevel); if (i > 0) { qualityLevel = QUALITY_ORDER[i - 1]; applyQuality(); G.toast('Graphics lowered for smoother play'); perf.grace = 1; } }
 }
 document.querySelectorAll('.qbtn').forEach((b) => b.addEventListener('click', () => { save.quality = b.dataset.q; qualityLevel = save.quality === 'auto' ? (G.touch ? 'medium' : 'high') : save.quality; perf.grace = 2; applyQuality(); writeSave(); }));
-applyQuality();
-addEventListener('resize', applyQuality);
+applyQuality(); addEventListener('resize', applyQuality);
+
+// ---------- Spell picker (pause menu) ----------
+function buildPicker() {
+  for (const which of ['a', 'b']) {
+    const box = $(`pick-${which}`); box.innerHTML = '';
+    for (const el of ORDER) { const E = ELEMENTS[el], b = document.createElement('button'); b.className = 'pk' + (slots[which] === el ? ' active' : ''); b.style.color = E.css;
+      b.innerHTML = `<span class="dot" style="background:${E.css}"></span><span style="color:var(--ink)">${E.name}</span>`; b.onclick = () => { setSlot(which, el); buildPicker(); writeSave(); }; box.appendChild(b); }
+  }
+  $('pick-fusion').textContent = `Fusion: ${spellHud().fusion.name}`;
+}
 
 // ---------- Menus ----------
 $('save-line').textContent = save.scrap > 0 ? `Rift shards: ${save.scrap} · Best combo: ${save.bestCombo} · Best wave: ${save.bestWave}` : '';
 function releaseHeld() { for (const k of Object.keys(keys)) keys[k] = false; stick.x = stick.y = 0; input.mouseAtk = input.touchAtk = input.mouseBlock = input.touchBlock = input.keySkill = input.touchSkill = false; }
 function setPaused(v) {
   if (!G.playing) return; G.paused = v; $('pause-screen').classList.toggle('hidden', !v);
-  if (v) { releaseHeld(); $('pause-stats').textContent = `Wave ${G.wave} · Rift shards: ${G.scrap} · Best combo: ${save.bestCombo}`; writeSave(); }
+  if (v) { releaseHeld(); buildPicker(); $('pause-stats').textContent = `Wave ${G.wave} · Rift shards: ${G.scrap} · Best combo: ${save.bestCombo}`; writeSave(); }
 }
 function requestLock() { if (G.touch) return; try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) { /* unsupported */ } }
 $('start-btn').addEventListener('click', () => {
@@ -62,6 +73,8 @@ $('start-btn').addEventListener('click', () => {
 $('resume-btn').addEventListener('click', () => { setPaused(false); requestLock(); });
 $('pause-btn').addEventListener('click', () => setPaused(true));
 $('weapon-chip').addEventListener('click', () => { if (G.playing && !G.paused) input.swap = true; });
+$('spell-a').addEventListener('click', () => { if (G.playing && !G.paused) cycleSlot('a'); });
+$('spell-b').addEventListener('click', () => { if (G.playing && !G.paused) cycleSlot('b'); });
 
 // ---------- Desktop input ----------
 document.addEventListener('pointerlockchange', () => { G.locked = document.pointerLockElement === canvas; if (G.locked) setPaused(false); else if (G.playing && !G.touch) setPaused(true); });
@@ -76,12 +89,18 @@ addEventListener('keydown', (e) => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
   if (!G.playing) return; if (e.code === 'KeyP') { setPaused(!G.paused); return; } if (G.paused) return;
   keys[e.code] = true; if (e.repeat) return;
-  if (e.code === 'Space') input.jump = true;
-  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyK') input.dodge = true;
-  if (e.code === 'KeyJ') input.attack = true;
-  if (e.code === 'KeyQ') input.swap = true;
-  if (e.code === 'KeyC') { input.skill = true; input.keySkill = true; }
-  if (e.code === 'KeyG') input.grenade = true;
+  const k = e.code;
+  if (k === 'Space') input.jump = true;
+  if (k === 'ShiftLeft' || k === 'ShiftRight' || k === 'KeyK') input.dodge = true;
+  if (k === 'KeyJ') input.attack = true;
+  if (k === 'KeyQ') input.swap = true;
+  if (k === 'KeyC') { input.skill = true; input.keySkill = true; }
+  if (k === 'KeyG') input.grenade = true;
+  if (k === 'KeyE') castPress('a');
+  if (k === 'KeyR') castPress('b');
+  if (k === 'KeyV') fusionPress();
+  if (k === 'KeyZ') cycleSlot('a');
+  if (k === 'KeyX') cycleSlot('b');
 });
 addEventListener('keyup', (e) => { keys[e.code] = false; if (e.code === 'KeyC') input.keySkill = false; });
 addEventListener('blur', releaseHeld);
@@ -102,6 +121,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && G.p
   bind('btn-block', () => { input.touchBlock = true; }, () => { input.touchBlock = false; });
   bind('btn-skill', () => { input.skill = true; input.touchSkill = true; }, () => { input.touchSkill = false; });
   bind('btn-dodge', () => { input.dodge = true; }); bind('btn-jump', () => { input.jump = true; }); bind('btn-nade', () => { input.grenade = true; });
+  bind('btn-spa', () => castPress('a')); bind('btn-spb', () => castPress('b')); bind('btn-fuse', () => fusionPress());
 }
 
 // ---------- Camera ----------
@@ -115,7 +135,7 @@ function updateCamera(dt) {
 }
 
 // ---------- HUD ----------
-const hud = { weapon: '' };
+const hud = { weapon: '', a: '', b: '', fu: '' };
 function updateHud(dt) {
   if (!G.playing) return; const p = player;
   if (combo.t > 0) { combo.t -= dt; if (combo.t <= 0) G.resetCombo(); }
@@ -126,6 +146,13 @@ function updateHud(dt) {
   const sk = p.weapon === 'blade' ? 1 - p.skillCd / 4 : Math.min(1 - p.skillCd / 2.5, 1 - p.beamCd / 6);
   $('skill-fill').style.width = `${clamp(sk, 0, 1) * 100}%`; $('skill-chip').classList.toggle('ready', sk >= 1);
   const nd = 1 - p.nadeCd / 8; $('nade-fill').style.width = `${clamp(nd, 0, 1) * 100}%`; $('nade-chip').classList.toggle('ready', nd >= 1);
+  const S = spellHud(); $('mn-fill').style.width = `${S.mana * 100}%`;
+  for (const [w, s] of [['a', S.a], ['b', S.b]]) {
+    if (hud[w] !== s.spell) { hud[w] = s.spell; $(`s${w}-name`).textContent = s.spell; $(`s${w}-dot`).style.background = s.css; $(`s${w}-dot`).style.color = s.css; $(`btn-sp${w}`).style.borderColor = s.css; $(`btn-sp${w}`).textContent = s.name; }
+    $(`s${w}-fill`).style.width = `${(1 - clamp(s.cd, 0, 1)) * 100}%`;
+  }
+  if (hud.fu !== S.fusion.name) { hud.fu = S.fusion.name; $('fu-name').textContent = S.fusion.name; }
+  $('fu-fill').style.width = `${(1 - clamp(S.fusion.cd, 0, 1)) * 100}%`; $('fusion-chip').classList.toggle('ready', S.fusion.cd <= 0 && p.mana >= S.fusion.cost);
   $('crosshair').classList.toggle('hidden', !(p.weapon === 'blaster' && !G.touch && G.locked && !G.paused));
   $('lock-hint').classList.toggle('hidden', G.touch || G.paused || G.locked);
 }
@@ -138,7 +165,7 @@ function frame() {
   const active = G.playing && !G.paused; let dt = 0;
   if (active) { if (G.hitstop > 0) G.hitstop -= real; else dt = real; }
   if (!G.paused) G.time += real;
-  if (dt > 0) { updatePlayer(dt); updateEnemies(dt); updateWaves(dt); }
+  if (dt > 0) { updatePlayer(dt); updateEnemies(dt); updateSpells(dt); updateWaves(dt); }
   const fxDt = G.paused ? 0 : (G.hitstop > 0 ? real * 0.15 : real);
   updateFx(fxDt); animateHero(G.playing ? dt : real);
   if (!G.paused) updateWorld(real, player.pos);
