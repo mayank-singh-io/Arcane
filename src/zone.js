@@ -126,7 +126,7 @@ function fallRock(e, p) {
 }
 function roarFx(e, pushR, d) {
   const hp = e.head.getWorldPosition(new V()), n = camera.getWorldDirection(new V()).negate(); for (let i = 0; i < 3; i++) after(i * 0.12, () => ringFacing(hp, n, 0xffa23a, 5 + i * 2.5, 0.5));
-  G.shake = Math.max(G.shake, 0.5); G.skyFlash = 0.8; G.skyCol.set(0x8a4a2a);
+  G.shake = Math.max(G.shake, 0.5); G.skyFlash = 0.8; if (G.skyCol) G.skyCol.set(0x8a4a2a);
   if (pushR > 0 && playerIn(e.pos, pushR)) { const P = toP(e); player.vel.x += P.x * 14; player.vel.z += P.z * 14; if (d) hurtP(e, d, { heavy: true, unblockable: true }); }
 }
 function golemBreak(e) {
