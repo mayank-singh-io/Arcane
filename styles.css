@@ -88,3 +88,10 @@ kbd{font-family:inherit;font-size:11px;font-weight:800;color:var(--ink);white-sp
 #btn-spa{right:30px;bottom:212px;width:58px;height:58px;font-size:11px}
 #btn-spb{right:30px;bottom:280px;width:58px;height:58px;font-size:11px}
 #btn-fuse{right:98px;bottom:246px;width:60px;height:60px;border-color:#ffd27a}
+/* Stage 3C: summons */
+.chip.sum .meter i{background:#ffd27a;box-shadow:0 0 6px #ffd27a}
+.chip.sum.ready{border-color:#ffd27a}
+#btn-summon{left:50%;transform:translateX(-50%);bottom:18px;width:auto;height:40px;border-radius:20px;padding:0 18px;border-color:#ffd27a}
+#btn-summon.down{transform:translateX(-50%) scale(.92)}
+.summon-pop{position:absolute;left:50%;bottom:66px;transform:translateX(-50%);display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px;border-radius:14px;background:rgba(8,12,24,.85);border:1px solid rgba(255,210,122,.4)}
+.summon-pop button{font:800 13px 'Cinzel',Georgia,serif;color:var(--ink);background:rgba(255,210,122,.12);border:1px solid rgba(255,210,122,.5);border-radius:10px;padding:10px 14px;touch-action:none}
