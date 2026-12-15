@@ -1,3 +1,4 @@
+import './polish.js';
 import { V, G, camera, clamp } from './core.js';
 import { player } from './hero.js';
 import { slots, spellHud, ELEMENTS } from './spells.js';
@@ -5,7 +6,8 @@ import { summonHud } from './summons.js';
 import { zone } from './zone.js';
 
 // ================= Engine =================
-let A = null, OUT, REV, NB, DIST, MUS;
+let A = null, OUT, REV, NB, DIST, MUS, VAR = 1;
+const MUS_BASE = 0.55;
 const prefs = { sfx: true, music: true };
 try { Object.assign(prefs, JSON.parse(localStorage.getItem('riftbound-audio') || '{}')); } catch (e) { /* ignore */ }
 const savePrefs = () => { try { localStorage.setItem('riftbound-audio', JSON.stringify(prefs)); } catch (e) { /* ignore */ } };
@@ -16,7 +18,7 @@ function init() {
     A = new (window.AudioContext || window.webkitAudioContext)();
     const comp = A.createDynamicsCompressor(); comp.threshold.value = -12; comp.knee.value = 8; comp.ratio.value = 5; comp.attack.value = 0.002; comp.release.value = 0.15; comp.connect(A.destination);
     OUT = A.createGain(); OUT.gain.value = 0.8; OUT.connect(comp);
-    MUS = A.createGain(); MUS.gain.value = 0.55; MUS.connect(comp);
+    MUS = A.createGain(); MUS.gain.value = MUS_BASE; MUS.connect(comp);
     const len = A.sampleRate * 2.6, ir = A.createBuffer(2, len, A.sampleRate);
     for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
     const conv = A.createConvolver(); conv.buffer = ir; const rf = A.createBiquadFilter(); rf.type = 'highpass'; rf.frequency.value = 250;
@@ -28,9 +30,9 @@ function init() {
 addEventListener('pointerdown', init, true); addEventListener('keydown', init, true);
 function dest(pan = 0, wet = 0.3, dirt = 0) { const g = A.createGain(), p = A.createStereoPanner(); p.pan.value = clamp(pan, -1, 1); g.connect(p); p.connect(OUT); if (wet) { const s = A.createGain(); s.gain.value = wet; p.connect(s); s.connect(REV); } if (dirt) { const d = A.createGain(); d.gain.value = dirt; g.connect(d); d.connect(DIST); } return g; }
 function env(g, t, a, v, d) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, v), t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); }
-function N(t, d, o = {}) { const s = A.createBufferSource(), f = A.createBiquadFilter(), g = A.createGain(); s.buffer = NB; s.loop = true; f.type = o.type || 'bandpass'; f.Q.value = o.q || 1; f.frequency.setValueAtTime(o.f0 || 1000, t); f.frequency.exponentialRampToValueAtTime(Math.max(30, o.f1 || o.f0 || 1000), t + d); env(g, t, o.a || 0.004, o.v || 0.5, d); s.connect(f); f.connect(g); g.connect(dest(o.pan || 0, o.wet ?? 0.3, o.dirt || 0)); s.start(t, Math.random()); s.stop(t + d + (o.a || 0) + 0.1); }
-function O(t, d, o = {}) { const os = A.createOscillator(), g = A.createGain(); os.type = o.w || 'sine'; os.frequency.setValueAtTime(o.f0 || 440, t); os.frequency.exponentialRampToValueAtTime(Math.max(20, o.f1 || o.f0 || 440), t + d); if (o.det) os.detune.value = o.det; env(g, t, o.a || 0.004, o.v || 0.3, d); os.connect(g); g.connect(dest(o.pan || 0, o.wet ?? 0.3, o.dirt || 0)); os.start(t); os.stop(t + d + (o.a || 0) + 0.1); }
-function FM(t, d, o) { const car = A.createOscillator(), mod = A.createOscillator(), mg = A.createGain(), g = A.createGain(); car.frequency.value = o.f; mod.frequency.value = o.f * o.ratio; mg.gain.setValueAtTime(o.idx * o.f, t); mg.gain.exponentialRampToValueAtTime(1, t + d); mod.connect(mg); mg.connect(car.frequency); env(g, t, 0.002, o.v, d); car.connect(g); g.connect(dest(o.pan || 0, o.wet ?? 0.5)); car.start(t); mod.start(t); car.stop(t + d + 0.1); mod.stop(t + d + 0.1); }
+function N(t, d, o = {}) { const s = A.createBufferSource(), f = A.createBiquadFilter(), g = A.createGain(); s.buffer = NB; s.loop = true; f.type = o.type || 'bandpass'; f.Q.value = o.q || 1; f.frequency.setValueAtTime((o.f0 || 1000) * VAR, t); f.frequency.exponentialRampToValueAtTime(Math.max(30, (o.f1 || o.f0 || 1000) * VAR), t + d); env(g, t, o.a || 0.004, o.v || 0.5, d); s.connect(f); f.connect(g); g.connect(dest(o.pan || 0, o.wet ?? 0.3, o.dirt || 0)); s.start(t, Math.random()); s.stop(t + d + (o.a || 0) + 0.1); }
+function O(t, d, o = {}) { const os = A.createOscillator(), g = A.createGain(); os.type = o.w || 'sine'; os.frequency.setValueAtTime((o.f0 || 440) * VAR, t); os.frequency.exponentialRampToValueAtTime(Math.max(20, (o.f1 || o.f0 || 440) * VAR), t + d); if (o.det) os.detune.value = o.det; env(g, t, o.a || 0.004, o.v || 0.3, d); os.connect(g); g.connect(dest(o.pan || 0, o.wet ?? 0.3, o.dirt || 0)); os.start(t); os.stop(t + d + (o.a || 0) + 0.1); }
+function FM(t, d, o) { const car = A.createOscillator(), mod = A.createOscillator(), mg = A.createGain(), g = A.createGain(); car.frequency.value = o.f * VAR; mod.frequency.value = o.f * VAR * o.ratio; mg.gain.setValueAtTime(o.idx * o.f, t); mg.gain.exponentialRampToValueAtTime(1, t + d); mod.connect(mg); mg.connect(car.frequency); env(g, t, 0.002, o.v, d); car.connect(g); g.connect(dest(o.pan || 0, o.wet ?? 0.5)); car.start(t); mod.start(t); car.stop(t + d + 0.1); mod.stop(t + d + 0.1); }
 const SUB = (t, f0, f1, d, v, p = 0) => O(t, d, { f0, f1, v, wet: 0, pan: p, a: 0.003 });
 const CLICK = (t, v = 0.6, p = 0) => N(t, 0.012, { type: 'highpass', f0: 2500, v, wet: 0, pan: p });
 const metal = (t, f, v, d, p = 0) => [1, 2.41, 3.87, 5.13].forEach((m, i) => FM(t, d / (1 + i * 0.4), { f: f * m, ratio: 1.41, idx: 2 - i * 0.3, v: v / (1 + i * 0.6), pan: p, wet: 0.6 }));
@@ -96,42 +98,69 @@ const S = {
   nature(t, p) { for (let i = 0; i < 5; i++) { CLICK(t + i * 0.06, 0.4, (i - 2) * 0.3); O(t + i * 0.06, 0.14, { w: 'triangle', f0: 320 + i * 50, f1: 180, v: 0.18, pan: (i - 2) * 0.3 }); } N(t, 1, { f0: 3800, f1: 1400, q: 2, v: 0.35, a: 0.08, pan: p, wet: 0.5 }); [784, 988, 1175, 1568].forEach((f, i) => FM(t + 0.2 + i * 0.07, 0.8, { f, ratio: 2, idx: 0.6, v: 0.05, pan: (i - 1.5) * 0.4, wet: 0.85 })); },
   crystal(t, p) { CLICK(t, 0.6, p); [1760, 2349, 2794, 3520, 4186, 5274].forEach((f, i) => FM(t + i * 0.04, 1.6, { f, ratio: 2.76, idx: 1.5, v: 0.08, pan: (i - 2.5) * 0.3, wet: 0.9 })); N(t, 0.3, { type: 'highpass', f0: 7000, f1: 10000, v: 0.3, wet: 0.7 }); },
 };
-export function sfx(name, pan = 0, ...args) { if (!A || !prefs.sfx || !S[name]) return; try { S[name](A.currentTime + 0.01, pan, ...args); } catch (e) { /* ignore */ } }
-export function sfxIn(delay, name, pan = 0, ...args) { if (!A || !prefs.sfx || !S[name]) return; try { S[name](A.currentTime + 0.01 + delay, pan, ...args); } catch (e) { /* ignore */ } }
+const DUCK = ['boom', 'hitL', 'thunder', 'quake', 'blackSpark', 'cut'];
+function duck() { if (!MUS) return; const t = A.currentTime; MUS.gain.cancelScheduledValues(t); MUS.gain.setTargetAtTime(MUS_BASE * 0.35, t, 0.02); MUS.gain.setTargetAtTime(MUS_BASE, t + 0.2, 0.5); }
+function play(name, t, pan, args) { const steady = ['seal', 'cut', 'victory', 'gong', 'heal', 'choir'].includes(name); VAR = steady ? 1 : 1 + (Math.random() - 0.5) * 0.1; try { S[name](t, pan, ...args); } catch (e) { /* ignore */ } VAR = 1; if (DUCK.includes(name)) duck(); }
+export function sfx(name, pan = 0, ...args) { if (!A || !prefs.sfx || !S[name]) return; play(name, A.currentTime + 0.01, pan, args); }
+export function sfxIn(delay, name, pan = 0, ...args) { if (!A || !prefs.sfx || !S[name]) return; play(name, A.currentTime + 0.01 + delay, pan, args); }
 
-// ================= Music =================
+// ================= Music v2: melodies, sections, fills =================
+const SCALES = { dorian: [0, 2, 3, 5, 7, 9, 10], minor: [0, 2, 3, 5, 7, 8, 10], phryg: [0, 1, 3, 5, 7, 8, 10] };
+const MODES = {
+  explore: { bpm: 76, root: 57, scale: 'dorian', progs: [[0, 5, 3, 4], [0, 3, 4, 0], [5, 3, 0, 4], [0, 6, 3, 4]], vol: 0.26 },
+  battle: { bpm: 132, root: 57, scale: 'minor', progs: [[0, 5, 6, 4], [0, 3, 4, 4], [0, 6, 5, 4], [5, 6, 0, 0]], vol: 0.32 },
+  boss: { bpm: 150, root: 56, scale: 'phryg', progs: [[0, 1, 0, 6], [0, 5, 1, 0], [0, 3, 1, 4], [5, 1, 0, 0]], vol: 0.34 },
+};
 let music = null, musicMode = 'off';
 function stopMusic() { if (music) { music.stop = true; const g = music.g; g.gain.setTargetAtTime(0.0001, A.currentTime, 0.6); setTimeout(() => { try { g.disconnect(); } catch (e) { /* ignore */ } }, 3000); music = null; } }
 function startMusic(mode) {
   stopMusic(); musicMode = mode; if (!A || mode === 'off') return;
-  const g = A.createGain(); g.gain.value = 0.0001; g.connect(MUS); const sv = A.createGain(); sv.gain.value = 0.45; g.connect(sv); sv.connect(REV);
-  g.gain.setTargetAtTime(mode === 'explore' ? 0.28 : 0.34, A.currentTime, 0.8);
+  const M = MODES[mode], SC = SCALES[M.scale], g = A.createGain(); g.gain.value = 0.0001; g.connect(MUS); const sv = A.createGain(); sv.gain.value = 0.45; g.connect(sv); sv.connect(REV);
+  g.gain.setTargetAtTime(M.vol, A.currentTime, 0.8);
   const m = { stop: false, g }; music = m;
-  const prog = mode === 'boss' ? [[45, 48, 52], [44, 48, 51], [41, 45, 48], [43, 47, 50]] : [[45, 48, 52], [41, 45, 48], [43, 47, 50], [40, 43, 47]];
-  const bpm = mode === 'explore' ? 72 : mode === 'battle' ? 128 : 150, beat = 60 / bpm; let nx = A.currentTime + 0.1, st = 0; const mf = (n) => 440 * Math.pow(2, (n - 69) / 12);
-  function v(t, n, d, vol, type, cut = 1400) { const o = A.createOscillator(), o2 = A.createOscillator(), q = A.createGain(), f = A.createBiquadFilter(); o.type = o2.type = type; o.frequency.value = mf(n); o2.frequency.value = mf(n) * 1.006; f.type = 'lowpass'; f.frequency.value = cut; q.gain.setValueAtTime(0.0001, t); q.gain.exponentialRampToValueAtTime(vol, t + Math.min(0.25, d * 0.3)); q.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(f); o2.connect(f); f.connect(q); q.connect(g); o.start(t); o2.start(t); o.stop(t + d + 0.05); o2.stop(t + d + 0.05); }
-  function kick(t) { const o = A.createOscillator(), q = A.createGain(); o.frequency.setValueAtTime(160, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.15); q.gain.setValueAtTime(0.9, t); q.gain.exponentialRampToValueAtTime(0.001, t + 0.22); o.connect(q); q.connect(g); o.start(t); o.stop(t + 0.25); }
+  const mf = (n) => 440 * Math.pow(2, (n - 69) / 12);
+  const note = (deg, oct = 0) => { const L = SC.length, o = Math.floor(deg / L), d = ((deg % L) + L) % L; return M.root + SC[d] + 12 * (oct + o); };
+  const sixteenth = 60 / M.bpm / 4; let nx = A.currentTime + 0.1, st = 0, prog = M.progs[0], motif = newMotif();
+  function newMotif() { const out = []; let d = Math.floor(Math.random() * 3); for (let i = 0; i < 8; i++) { if (Math.random() < 0.25 && i > 0) { out.push(null); continue; } d += [-2, -1, -1, 0, 1, 1, 2][Math.floor(Math.random() * 7)]; d = Math.max(-2, Math.min(7, d)); out.push(d); } return out; }
+  function v(t, n, d, vol, type, cut = 1400, det = 1.006) { const o = A.createOscillator(), o2 = A.createOscillator(), q = A.createGain(), f = A.createBiquadFilter(); o.type = o2.type = type; o.frequency.value = mf(n); o2.frequency.value = mf(n) * det; f.type = 'lowpass'; f.frequency.value = cut; q.gain.setValueAtTime(0.0001, t); q.gain.exponentialRampToValueAtTime(vol, t + Math.min(0.2, d * 0.25)); q.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(f); o2.connect(f); f.connect(q); q.connect(g); o.start(t); o2.start(t); o.stop(t + d + 0.05); o2.stop(t + d + 0.05); }
+  function pluck(t, n, vol) { const c = A.createOscillator(), md = A.createOscillator(), mg = A.createGain(), q = A.createGain(); c.frequency.value = mf(n); md.frequency.value = mf(n) * 3; mg.gain.setValueAtTime(mf(n) * 2.5, t); mg.gain.exponentialRampToValueAtTime(1, t + 0.4); md.connect(mg); mg.connect(c.frequency); q.gain.setValueAtTime(0.0001, t); q.gain.exponentialRampToValueAtTime(vol, t + 0.005); q.gain.exponentialRampToValueAtTime(0.0001, t + 0.9); c.connect(q); q.connect(g); c.start(t); md.start(t); c.stop(t + 1); md.stop(t + 1); }
+  function lead(t, n, d, vol) { const o = A.createOscillator(), q = A.createGain(), f = A.createBiquadFilter(), l = A.createOscillator(), lg = A.createGain(); o.type = mode === 'boss' ? 'square' : 'sawtooth'; o.frequency.value = mf(n); l.frequency.value = 5.5; lg.gain.value = mf(n) * 0.012; l.connect(lg); lg.connect(o.frequency); f.type = 'lowpass'; f.frequency.value = 2600; q.gain.setValueAtTime(0.0001, t); q.gain.exponentialRampToValueAtTime(vol, t + 0.02); q.gain.setValueAtTime(vol, t + d * 0.7); q.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(f); f.connect(q); q.connect(g); o.start(t); l.start(t); o.stop(t + d + 0.05); l.stop(t + d + 0.05); }
+  function kick(t, v0 = 0.9) { const o = A.createOscillator(), q = A.createGain(); o.frequency.setValueAtTime(160, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.15); q.gain.setValueAtTime(v0, t); q.gain.exponentialRampToValueAtTime(0.001, t + 0.22); o.connect(q); q.connect(g); o.start(t); o.stop(t + 0.25); }
+  function tom(t, f0, v0) { const o = A.createOscillator(), q = A.createGain(); o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f0 * 0.5, t + 0.4); q.gain.setValueAtTime(v0, t); q.gain.exponentialRampToValueAtTime(0.001, t + 0.5); o.connect(q); q.connect(g); o.start(t); o.stop(t + 0.55); }
   function nzm(t, ty, fr, vol, d) { const s = A.createBufferSource(), f = A.createBiquadFilter(), q = A.createGain(); s.buffer = NB; f.type = ty; f.frequency.value = fr; q.gain.setValueAtTime(vol, t); q.gain.exponentialRampToValueAtTime(0.001, t + d); s.connect(f); f.connect(q); q.connect(g); s.start(t, Math.random()); s.stop(t + d + 0.02); }
   function sched() {
     if (m.stop) return;
     while (nx < A.currentTime + 0.3) {
-      const bar = Math.floor(st / 8) % 4, ch = prog[bar], s8 = st % 8;
-      if (s8 === 0) ch.forEach((n) => v(nx, n, beat * 8, 0.05, mode === 'explore' ? 'triangle' : 'sawtooth', mode === 'explore' ? 900 : 1600));
-      if (mode === 'explore') { if (st % 2 === 0) v(nx, ch[(st / 2) % 3] + 12, beat * 1.9, 0.05, 'sine', 3000); if (st % 16 === 0) v(nx, ch[0] + 24, beat * 6, 0.03, 'triangle', 4000); }
-      else { v(nx, ch[s8 % 3] + 12 + (s8 > 4 ? 12 : 0), beat * 0.45, 0.045, 'square', 2600); if (s8 % 2 === 0) v(nx, ch[0] - 12, beat * 0.9, 0.11, 'sawtooth', 600);
-        if (s8 === 0 || s8 === 4 || (mode === 'boss' && (s8 === 3 || s8 === 6))) kick(nx); nzm(nx, 'highpass', 8000, s8 % 2 ? 0.05 : 0.1, 0.05); if (s8 === 2 || s8 === 6) nzm(nx, 'bandpass', 1800, 0.4, 0.16);
-        if (mode === 'boss' && s8 === 0 && bar === 0) v(nx, ch[0] + 24, beat * 4, 0.05, 'sawtooth', 3000); }
-      nx += beat / 2; st++;
+      const s16 = st % 16, bar = Math.floor(st / 16), barIn = bar % 4, section = Math.floor(bar / 8) % 2, chordDeg = prog[barIn], t = nx;
+      if (st % 64 === 0) { prog = M.progs[Math.floor(Math.random() * M.progs.length)]; if (Math.random() < 0.5) motif = newMotif(); }
+      if (s16 === 0) { [0, 2, 4].forEach((k) => v(t, note(chordDeg + k), sixteenth * 16, mode === 'explore' ? 0.035 : 0.03, mode === 'explore' ? 'triangle' : 'sawtooth', mode === 'explore' ? 900 : 1500)); if (mode === 'boss') [0, 4].forEach((k) => v(t, note(chordDeg + k, 1), sixteenth * 16, 0.02, 'sawtooth', 900, 1.012)); }
+      if (mode === 'explore') {
+        if (s16 % 8 === 0) v(t, note(chordDeg, -1), sixteenth * 8, 0.07, 'sine', 600);
+        if (section === 0 && s16 % 2 === 0) { const d = motif[(s16 / 2) % 8]; if (d !== null && Math.random() < 0.85) pluck(t, note(d + chordDeg, 1), 0.06); }
+        if (section === 1 && s16 % 4 === 0 && Math.random() < 0.6) pluck(t, note(chordDeg + [0, 2, 4, 7][Math.floor(Math.random() * 4)], 2), 0.035);
+      } else {
+        if (s16 % 2 === 0) { const oct = (s16 % 8 === 6) ? 0 : -1; v(t, note(chordDeg, oct - 1), sixteenth * 1.8, 0.1, 'sawtooth', 700); }
+        if (section === 1) { const arp = [0, 2, 4, 7]; v(t, note(chordDeg + arp[s16 % 4], 1), sixteenth * 0.9, 0.025, 'square', 2400); }
+        if (section === 0 && s16 % 2 === 0) { const d = motif[(s16 / 2) % 8], vary = barIn === 3 ? 2 : 0; if (d !== null) lead(t, note(d + chordDeg + vary, 1), sixteenth * 1.8, 0.045); }
+        const fill = bar % 8 === 7 && s16 >= 12;
+        if (s16 === 0 || s16 === 8 || (mode === 'boss' && (s16 === 6 || s16 === 14)) || (bar % 2 === 1 && s16 === 10)) kick(t);
+        if (s16 === 4 || s16 === 12 || (fill && s16 % 1 === 0)) nzm(t, 'bandpass', 1800, fill ? 0.25 : 0.4, 0.16);
+        if (s16 % 2 === 0 && !fill) nzm(t, 'highpass', 8000, s16 % 4 ? 0.05 : 0.09, 0.05);
+        if (mode === 'boss' && (s16 === 3 || s16 === 11)) tom(t, 90, 0.5);
+        if (mode === 'boss' && s16 === 0 && barIn === 0) [0, 3, 7].forEach((k, i) => v(t + i * 0.02, note(chordDeg + (k > 4 ? 4 : k), 1), sixteenth * 32, 0.018, 'sawtooth', 1100, 1.01));
+      }
+      nx += sixteenth; st++;
     }
     setTimeout(sched, 60);
   }
   sched();
 }
 
-// ================= Hooks shared with techniques.js =================
+// ================= Hooks shared with techniques.js and polish.js =================
 const hurtHooks = [], comboHooks = [];
 export function onHurtResult(fn) { hurtHooks.push(fn); }
 export function onCombo(fn) { comboHooks.push(fn); }
+G.sfx = sfx; G.sfxIn = sfxIn; G.onHurtResult = onHurtResult; G.onCombo = onCombo;
 function wrapGlobals() {
   if (G.hurtPlayer && !G.hurtPlayer.__wrapped) { const orig = G.hurtPlayer; const w = (src, dmg, o) => { const r = orig(src, dmg, o); try { hurtHooks.forEach((h) => h(r, src, dmg, o || {})); } catch (e) { console.error(e); } return r; }; w.__wrapped = true; G.hurtPlayer = w; }
   if (G.addCombo && !G.addCombo.__wrapped) { const orig = G.addCombo; const w = (n) => { orig(n); try { comboHooks.forEach((h) => h(n)); } catch (e) { console.error(e); } }; w.__wrapped = true; G.addCombo = w; }
@@ -164,7 +193,6 @@ function poll(now) {
   requestAnimationFrame(poll); const dt = Math.min(0.1, (now - lastNow) / 1000); lastNow = now;
   wrapGlobals();
   if (!A) return;
-  // music mode
   let want = 'explore';
   if (!prefs.music) want = 'off';
   else if (G.playing) { if (zone.boss && zone.boss.alive) want = 'boss'; else if (zone.active || G.enemies.some((e) => e.alive && e.pos.distanceTo(player.pos) < 30)) want = 'battle'; }
@@ -172,17 +200,16 @@ function poll(now) {
   if (modeTimer > 0) modeTimer -= dt; else if (musicMode !== wantMode) startMusic(wantMode);
   if (!G.playing || G.paused) return;
   const t = now / 1000;
-  // enemy hits, kills, spawns
   for (const e of G.enemies) {
     if (e._ah === undefined) { e._ah = e.hp; if (t - spawnT > 0.25) { spawnT = t; sfx('spawn', panOf(e.pos)); } continue; }
     if (e.hp < e._ah) { const d = e._ah - e.hp; e._ah = e.hp; if (t - hitT > 0.035) { hitT = t; sfx(d >= 25 ? 'hitL' : 'hitS', panOf(e.pos)); } }
+    else if (e.hp > e._ah) e._ah = e.hp;
     if (!e.alive && !e._adead) { e._adead = true; sfx(e.T && e.T.boss ? 'boom' : 'kill', panOf(e.pos)); }
   }
-  // player actions
   const p = player;
   if (p.state === 'action' && p.act && p.act !== lastAct) {
     lastAct = p.act; const n = p.act.name;
-    if (n === 'c1' || n === 'c2') sfxIn(0.12, 'swing'); else if (n === 'c3') sfxIn(0.26, 'heavy');
+    if (n === 'c1' || n === 'c2') sfxIn(0.1, 'swing'); else if (n === 'c3') sfxIn(0.22, 'heavy');
     else if (n === 'wave') sfxIn(0.12, 'heavy'); else if (n === 'iai') { sfx('blink'); sfxIn(0.15, 'slashHit'); }
     else if (n === 'flurry') { [0.15, 0.35, 0.55].forEach((d) => sfxIn(d, 'swing')); sfxIn(0.86, 'heavy'); }
     else if (n === 'scatter') sfx('shotgun'); else if (n === 'beam') { sfx('charge', 0, 0.4); sfxIn(0.4, 'beam', 0, 0.5); } else if (n === 'nade') sfxIn(0.28, 'toss');
@@ -193,7 +220,6 @@ function poll(now) {
   lastState = p.state;
   if (p.heat > lastHeat + 5 && p.firing) sfx('zap', 0); lastHeat = p.heat;
   if (lastGround && !p.grounded && p.vy > 5) sfx('jump'); lastGround = p.grounded;
-  // zone events
   if (zone.boss && zone.boss !== lastBoss && zone.boss.alive) { sfx('roar'); sfxIn(0.3, 'quake'); } lastBoss = zone.boss;
   if (zone.active && zone.active !== lastActive) sfx('gong'); lastActive = zone.active;
   if (lastGolemDone === false && zone.golemDone) sfxIn(1.5, 'victory'); lastGolemDone = !!zone.golemDone;
