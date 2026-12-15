@@ -1,3 +1,4 @@
+import './guide.js';
 import { THREE, V, TAU, rnd, G, scene, camera, renderer, toon, basic, glowMat, mesh, GEO, input } from './core.js';
 import { GL, R, sp, burst, addFx, after, decal, popNumber, shock } from './fx.js';
 import { heightAt } from './world.js';
@@ -12,26 +13,33 @@ if (!GEO.flatDisc) GEO.flatDisc = GEO.disc.clone().rotateX(-Math.PI / 2);
 if (!GEO.ring) GEO.ring = new THREE.RingGeometry(0.92, 1, 48);
 
 const S = (...a) => { if (G.sfx) G.sfx(...a); };
+const can = (f) => (G.can ? G.can(f) : true);
 const DIFF = { hp: 1.5, bossHp: 1.25, dmg: 1.45, aggro: 0.6 };
 const coreOf = (e) => new V(e.pos.x, e.pos.y + e.coreH, e.pos.z);
 const MELEE = ['c1', 'c2', 'c3', 'flurry', 'wave', 'iai', '__custom'];
 const key = (code, type = 'keydown') => window.dispatchEvent(new KeyboardEvent(type, { code }));
 
-// ================= Styles: colour grade, compact HUD, vignette =================
+// ================= Styles: colour grade, hotbar, vignette =================
 const style = document.createElement('style');
 style.textContent = `
 #game{filter:saturate(1.18) contrast(1.07)}
 #hud .bars .loadout{display:none!important}
 #btn-kunai,#btn-team,#btn-blink{display:none!important}
-.cbar{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;max-width:560px}
-.cic{position:relative;width:38px;height:38px;border-radius:50%;background:rgba(8,12,24,.72);border:2px solid rgba(159,243,255,.22);display:grid;place-items:center;color:#e8f2ff;overflow:hidden;flex:none}
-.cic.tap{cursor:pointer;pointer-events:auto;touch-action:none}
-.cic .cd{position:absolute;inset:0;border-radius:50%;background:conic-gradient(rgba(0,0,0,.7) var(--a,0deg),transparent 0)}
-.cic .lb{position:relative;z-index:1;line-height:1;text-align:center;font:800 10px Nunito,system-ui,sans-serif;padding:0 2px}
-.cic .ky{position:absolute;right:0;bottom:0;z-index:2;font:800 9px Nunito,system-ui,sans-serif;background:#0b1020;border:1px solid rgba(159,243,255,.4);border-radius:5px;padding:0 3px}
-.cic.ready{box-shadow:0 0 10px var(--c,#9ff3ff);border-color:var(--c,#9ff3ff)}
-.cic.sep{margin-left:10px}
-body.touch .cic .ky{display:none}
+.hotbar{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);display:flex;align-items:flex-end;gap:8px;z-index:5;pointer-events:none;max-width:98vw;flex-wrap:wrap;justify-content:center}
+.hb-group{display:flex;gap:4px;padding:6px 6px 4px;border-radius:12px;background:rgba(8,12,24,.6);border:1px solid rgba(159,243,255,.15)}
+.hb-title{position:absolute;top:-15px;left:8px;font:800 9px Nunito,system-ui,sans-serif;letter-spacing:.12em;color:rgba(232,242,255,.55);text-transform:uppercase}
+.hb-wrap{position:relative}
+.hb{position:relative;width:62px;display:flex;flex-direction:column;align-items:center;gap:3px}
+.hb .sq{position:relative;width:44px;height:44px;border-radius:10px;background:rgba(14,20,38,.92);border:2px solid rgba(159,243,255,.22);overflow:hidden;display:grid;place-items:center}
+.hb .sq .cd{position:absolute;inset:0;background:conic-gradient(rgba(0,0,0,.72) var(--a,0deg),transparent 0)}
+.hb .sq .gl{position:relative;z-index:1;width:16px;height:16px;border-radius:50%;background:var(--c,#9ff3ff);box-shadow:0 0 10px var(--c,#9ff3ff)}
+.hb .ky{position:absolute;left:3px;top:1px;z-index:2;font:900 11px Nunito,system-ui,sans-serif;color:#fff;text-shadow:0 1px 2px #000,0 0 3px #000}
+.hb .nm{font:800 10px/1.15 Nunito,system-ui,sans-serif;color:#e8f2ff;text-align:center;width:62px;min-height:23px;text-shadow:0 1px 3px #000;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.hb.ready .sq{border-color:var(--c,#9ff3ff);box-shadow:0 0 12px var(--c,#9ff3ff)}
+.hb.locked{opacity:.35;filter:grayscale(1)}
+.hb.tap{pointer-events:auto;cursor:pointer;touch-action:none}
+body.touch .hotbar{left:10px;top:112px;bottom:auto;transform:none;justify-content:flex-start;max-width:58vw;gap:6px}
+body.touch .hb{width:50px} body.touch .hb .sq{width:34px;height:34px;border-radius:8px} body.touch .hb .nm{width:50px;font-size:9px;min-height:20px} body.touch .hb .ky{display:none}
 #fx-vignette{position:fixed;inset:0;pointer-events:none;z-index:2;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 55%,rgba(0,0,0,.38) 100%)}
 `;
 document.head.appendChild(style);
@@ -104,7 +112,8 @@ function upgradeModel(e) {
     for (let i = 0; i < 4; i++) mesh(new THREE.BoxGeometry(0.03, 0.25, 0.02), glowMat(0x5fd06a, 0.8), e.body, (i - 1.5) * 0.15, 1.0 + (i % 2) * 0.1, 0.62, { rot: [0.35, 0, (i - 1.5) * 0.4] }); }
 }
 function initEnemy(e) {
-  e._pol = true; const m = e.T.boss ? DIFF.bossHp : DIFF.hp;
+  e._pol = true; if (e.type === 'dummy') return;
+  const m = e.T.boss ? DIFF.bossHp : DIFF.hp;
   e.hp = Math.round(e.hp * m); e.maxHp = Math.round(e.maxHp * m);
   try { upgradeModel(e); } catch (err) { console.error(err); }
   if (!e.T.boss && Math.random() < 0.25) {
@@ -113,12 +122,12 @@ function initEnemy(e) {
     if (k === 'armored') { e.hp = Math.round(e.hp * 1.3); e.maxHp = Math.round(e.maxHp * 1.3); }
     after(0.9, () => { if (e.alive) popNumber(coreOf(e).add(new V(0, 1, 0)), A.name, 'info'); });
   }
-  // leave e._ah alone so the sound system still detects the spawn
   e._afh = e._th = e._ph = e._aph = e.hp;
 }
 function affixPoll(dt) {
   for (const e of G.enemies) {
     if (!e._pol) initEnemy(e);
+    if (e.type === 'dummy') continue;
     if (e.alive) {
       if (e.cool !== undefined) e.cool -= dt * DIFF.aggro;
       if (e.boltCd !== undefined) e.boltCd -= dt * 0.4;
@@ -137,7 +146,7 @@ function affixPoll(dt) {
 }
 function flankPoll(dt) {
   const p = player.pos, f = new V(Math.sin(player.facing), 0, Math.cos(player.facing));
-  const list = G.enemies.filter((e) => e.alive && !e.T.boss && e.spawnT <= 0 && e.state === 'chase'); if (list.length < 2) return;
+  const list = G.enemies.filter((e) => e.alive && !e.T.boss && e.type !== 'dummy' && e.spawnT <= 0 && e.state === 'chase'); if (list.length < 2) return;
   for (const e of list) { const dx = e.pos.x - p.x, dz = e.pos.z - p.z, d = Math.hypot(dx, dz) || 1; if (d > 8) continue; if ((dx * f.x + dz * f.z) / d > 0.6) { const s = e.circleDir || 1; e.pos.x += -dz / d * s * 1.4 * dt; e.pos.z += dx / d * s * 1.4 * dt; } }
 }
 
@@ -151,7 +160,6 @@ function combatPoll(dt) {
     if (MELEE.includes(n)) for (const e of G.enemies) { if (!e.alive || e.T.boss || !(e.type === 'wraith' || e.type === 'hound')) continue; const dx = e.pos.x - p.pos.x, dz = e.pos.z - p.pos.z, d = Math.hypot(dx, dz) || 1; if (d < 3.5 && Math.random() < 0.25 && (dx * Math.sin(p.facing) + dz * Math.cos(p.facing)) / d > 0.4) { const s = Math.random() < 0.5 ? 1 : -1; e.vel.x += -dz / d * s * 9 / e.mass; e.vel.z += dx / d * s * 9 / e.mass; } }
   }
   if (p.state !== 'action') lastAct = null;
-  // snappier combo, but respect hit-pause
   if (!(G.hitstop > 0) && p.state === 'action' && p.act && ['c1', 'c2', 'c3'].includes(p.act.name)) p.act.t += dt * 0.3;
   for (const e of G.enemies) {
     if (e._ph === undefined) { e._ph = e.hp; continue; }
@@ -192,7 +200,7 @@ AFX.hook((ctx, W, H, dt, D) => {
 });
 
 // ================= Simplified controls =================
-let kunaiMode = false, kunaiProp = null, lastShift = 0, lastRollTap = 0;
+let kunaiMode = false, kunaiProp = null, lastShift = 0, lastRollTap = 0, skillByRight = false;
 function setKunai(on) {
   kunaiMode = on;
   if (on) { hero.blaster.scale.setScalar(0.001); if (!kunaiProp) { kunaiProp = new THREE.Group(); mesh(new THREE.ConeGeometry(0.035, 0.22, 4), toon(0xcfd6e6), kunaiProp, 0, -0.14, 0.03, { rot: [Math.PI, 0, 0], ol: 1.15 }); mesh(new THREE.TorusGeometry(0.03, 0.01, 4, 10), toon(0x2a2a3a), kunaiProp, 0, 0.0, 0.03); } hero.rArm.hand.add(kunaiProp); if (G.toast) G.toast('Kunai: tap attack for shuriken · hold for explosive kunai', 2.5); }
@@ -202,7 +210,7 @@ const live = () => G.playing && !G.paused;
 const busy = () => player.state === 'action';
 function cycleWeapon() {
   if (!live()) return;
-  if (player.weapon === 'blaster' && !kunaiMode) { setKunai(true); S('kunai'); return; }
+  if (player.weapon === 'blaster' && !kunaiMode && can('kunai')) { setKunai(true); S('kunai'); return; }
   if (kunaiMode) setKunai(false);
   input.swap = true;
 }
@@ -216,60 +224,78 @@ addEventListener('keydown', (e) => {
   const d = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code); if (d >= 0 && !e.repeat) { const s = summonHud()[d]; if (s && s.busy) { e.stopImmediatePropagation(); key('Digit8'); } }
 }, true);
 addEventListener('keyup', (e) => { if (kunaiMode && e.code === 'KeyJ' && e.isTrusted) { e.stopImmediatePropagation(); key('KeyH', 'keyup'); } }, true);
-addEventListener('mousedown', (e) => { if (!kunaiMode || !live() || e.button !== 0 || !e.isTrusted || busy()) return; if (!document.pointerLockElement && !G.touch) return; e.stopImmediatePropagation(); key('KeyH'); }, true);
-addEventListener('mouseup', (e) => { if (!kunaiMode || e.button !== 0 || !e.isTrusted) return; key('KeyH', 'keyup'); }, true);
+addEventListener('mousedown', (e) => {
+  if (!live() || !e.isTrusted) return;
+  // Weapon skill: hold left click, then press right click
+  if (e.button === 2 && input.mouseAtk && !kunaiMode) { e.stopImmediatePropagation(); e.preventDefault(); if (player.state === 'charge') { player.state = 'move'; player.pressing = false; } input.skill = true; input.keySkill = true; skillByRight = true; return; }
+  if (!kunaiMode || e.button !== 0 || busy()) return; if (!document.pointerLockElement && !G.touch) return; e.stopImmediatePropagation(); key('KeyH');
+}, true);
+addEventListener('mouseup', (e) => {
+  if (e.button === 2 && skillByRight) { skillByRight = false; input.keySkill = false; input.mouseBlock = false; e.stopImmediatePropagation(); return; }
+  if (!kunaiMode || e.button !== 0 || !e.isTrusted) return; key('KeyH', 'keyup');
+}, true);
 addEventListener('pointerdown', (e) => {
   if (!live() || !e.isTrusted) return; const t = e.target, id = t && t.closest ? (t.closest('button') || {}).id : '';
-  if (id === 'btn-dodge') { const now = performance.now(); if (now - lastRollTap < 300) { lastRollTap = 0; doubleTapBlink(e); return; } lastRollTap = now; }
+  if (id === 'btn-dodge') { const now = performance.now(); if (now - lastRollTap < 300 && can('blink')) { lastRollTap = 0; doubleTapBlink(e); return; } lastRollTap = now; }
   if (id === 'btn-attack' && kunaiMode && !busy()) { e.stopImmediatePropagation(); key('KeyH'); }
-  const sb = t && t.closest ? t.closest('#summon-pop button') : null; if (sb) { const s = summonHud().find((x) => x.key === sb.dataset.s); if (s && s.busy) { e.stopImmediatePropagation(); key('Digit8'); const pop = document.getElementById('summon-pop'); if (pop) pop.classList.add('hidden'); } }
+  const sb = t && t.closest ? t.closest('#summon-pop button') : null; if (sb && can('team')) { const s = summonHud().find((x) => x.key === sb.dataset.s); if (s && s.busy) { e.stopImmediatePropagation(); key('Digit8'); const pop = document.getElementById('summon-pop'); if (pop) pop.classList.add('hidden'); } }
 }, true);
 addEventListener('pointerup', (e) => { const t = e.target, id = t && t.closest ? (t.closest('button') || {}).id : ''; if (id === 'btn-attack' && kunaiMode) key('KeyH', 'keyup'); }, true);
 
-// ================= Compact HUD =================
+// ================= Hotbar (full move names) =================
 const $ = (id) => document.getElementById(id);
+const txt = (id, fb = '') => { const el = $(id); return el && el.textContent ? el.textContent.trim() : fb; };
 const frac = (id) => { const el = $(id); if (!el) return 1; const w = parseFloat(el.style.width); return Number.isFinite(w) ? Math.max(0, Math.min(1, w / 100)) : 1; };
 const isReady = (id) => { const el = $(id); return !!(el && el.classList.contains('ready')); };
-const techFrac = (k) => { const el = $(`tc-${k}`); if (!el) return 1; const i = el.querySelector('i'); const w = i ? parseFloat(i.style.width) : 100; return Number.isFinite(w) ? w / 100 : 1; };
-const techName = (k) => { const el = $(`tc-${k}`); const n = el && el.querySelector('.tn'); return n ? n.textContent : ''; };
-const initials = (s) => s.split(/[\s/-]+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 3).toUpperCase();
-const ICONS = [
-  { k: 'Q', tap: cycleWeapon, lb: () => (kunaiMode ? 'KUN' : player.weapon === 'blade' ? 'BLD' : 'GUN'), f: () => 1, r: () => true, c: () => '#9ff3ff' },
-  { k: 'C', lb: () => 'SKL', f: () => frac('skill-fill'), r: () => isReady('skill-chip'), c: () => '#9ff3ff' },
-  { k: 'G', lb: () => 'GRN', f: () => frac('nade-fill'), r: () => isReady('nade-chip'), c: () => '#ff4fd8' },
-  { k: 'E', sep: true, lb: () => initials(($('sa-name') || {}).textContent || 'A'), f: () => frac('sa-fill'), r: () => frac('sa-fill') >= 1, c: () => (($('sa-dot') || {}).style || {}).background || '#9ff3ff' },
-  { k: 'R', lb: () => initials(($('sb-name') || {}).textContent || 'B'), f: () => frac('sb-fill'), r: () => frac('sb-fill') >= 1, c: () => (($('sb-dot') || {}).style || {}).background || '#9ff3ff' },
-  { k: 'V', lb: () => 'FUS', f: () => frac('fu-fill'), r: () => isReady('fusion-chip'), c: () => '#ffd27a' },
-  { k: '1', sep: true, lb: () => 'WLF', f: () => frac('sf-wolf'), r: () => isReady('sum-wolf'), c: () => '#9fd8ff' },
-  { k: '2', lb: () => 'DRG', f: () => frac('sf-dragon'), r: () => isReady('sum-dragon'), c: () => '#ff7a2e' },
-  { k: '3', lb: () => 'KNT', f: () => frac('sf-knight'), r: () => isReady('sum-knight'), c: () => '#ffd27a' },
-  { k: '4', lb: () => 'TTN', f: () => frac('sf-titan'), r: () => isReady('sum-titan'), c: () => '#c8a26a' },
-  { k: '5', sep: true, lb: () => initials(techName('s5')), f: () => techFrac('s5'), r: () => isReady('tc-s5'), c: () => '#ffd27a' },
-  { k: '6', lb: () => initials(techName('s6')), f: () => techFrac('s6'), r: () => isReady('tc-s6'), c: () => '#ffd27a' },
-  { k: '7', lb: () => initials(techName('s7')), f: () => techFrac('s7'), r: () => isReady('tc-s7'), c: () => '#ff7ae0' },
+const techFrac = (k) => { const el = $(`tc-${k}`); if (!el) return 1; const i = el.querySelector('i'); const w = i ? parseFloat(i.style.width) : 100; return Number.isFinite(w) ? Math.max(0, Math.min(1, w / 100)) : 1; };
+const techName = (k) => { const el = $(`tc-${k}`); const n = el && el.querySelector('.tn'); return n && n.textContent ? n.textContent : '—'; };
+const dotCol = (id, fb) => { const el = $(id); return (el && el.style && el.style.background) || fb; };
+const GROUPS = [
+  { title: 'Weapon', slots: [
+    { k: 'Q', tap: cycleWeapon, nm: () => (kunaiMode ? 'Kunai' : player.weapon === 'blade' ? 'Blade' : 'Blaster'), f: () => 1, r: () => true, c: () => (kunaiMode ? '#cfd6e6' : player.weapon === 'blade' ? '#9ff3ff' : '#ff4fd8') },
+    { k: 'L+R', nm: () => txt('skill-name', 'Skill'), f: () => frac('skill-fill'), r: () => isReady('skill-chip'), c: () => '#9ff3ff' } ] },
+  { title: 'Spells', slots: [
+    { k: 'E', lock: 'spells', nm: () => txt('sa-name', 'Spell A'), f: () => frac('sa-fill'), r: () => frac('sa-fill') >= 1, c: () => dotCol('sa-dot', '#ff7a2e') },
+    { k: 'R', lock: 'spells', nm: () => txt('sb-name', 'Spell B'), f: () => frac('sb-fill'), r: () => frac('sb-fill') >= 1, c: () => dotCol('sb-dot', '#8fe3ff') },
+    { k: 'V', lock: 'fusion', nm: () => txt('fu-name', 'Fusion'), f: () => frac('fu-fill'), r: () => isReady('fusion-chip'), c: () => '#ffd27a' } ] },
+  { title: 'Summons', slots: [
+    { k: '1', lock: 'summons', nm: () => 'Moon Wolf', f: () => frac('sf-wolf'), r: () => isReady('sum-wolf'), c: () => '#9fd8ff' },
+    { k: '2', lock: 'summons', nm: () => 'Dragon', f: () => frac('sf-dragon'), r: () => isReady('sum-dragon'), c: () => '#ff7a2e' },
+    { k: '3', lock: 'summons', nm: () => 'Knight', f: () => frac('sf-knight'), r: () => isReady('sum-knight'), c: () => '#ffd27a' },
+    { k: '4', lock: 'summons', nm: () => 'Titan', f: () => frac('sf-titan'), r: () => isReady('sum-titan'), c: () => '#c8a26a' } ] },
+  { title: 'Techniques', slots: [
+    { k: '5', lock: 'techs', nm: () => techName('s5'), f: () => techFrac('s5'), r: () => isReady('tc-s5'), c: () => '#ffd27a' },
+    { k: '6', lock: 'techs', nm: () => techName('s6'), f: () => techFrac('s6'), r: () => isReady('tc-s6'), c: () => '#ffd27a' },
+    { k: '7', lock: 'trans', nm: () => techName('s7'), f: () => techFrac('s7'), r: () => isReady('tc-s7'), c: () => '#ff7ae0' } ] },
 ];
-const cbar = document.createElement('div'); cbar.className = 'cbar';
-const icEls = ICONS.map((ic) => {
-  const d = document.createElement('div'); d.className = 'cic' + (ic.sep ? ' sep' : '') + (ic.tap ? ' tap' : '');
-  d.innerHTML = `<div class="cd"></div><span class="lb"></span><span class="ky">${ic.k}</span>`;
-  if (ic.tap) d.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); ic.tap(); });
-  cbar.appendChild(d); return d;
+const hotbar = document.createElement('div'); hotbar.className = 'hotbar'; hotbar.style.display = 'none';
+const slotEls = [];
+GROUPS.forEach((g) => {
+  const wrap = document.createElement('div'); wrap.className = 'hb-wrap'; wrap.innerHTML = `<div class="hb-title">${g.title}</div>`;
+  const box = document.createElement('div'); box.className = 'hb-group'; wrap.appendChild(box); hotbar.appendChild(wrap);
+  g.slots.forEach((s) => {
+    const d = document.createElement('div'); d.className = 'hb' + (s.tap ? ' tap' : '');
+    d.innerHTML = `<div class="sq"><div class="cd"></div><div class="gl"></div><span class="ky">${s.k}</span></div><div class="nm"></div>`;
+    if (s.tap) d.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); s.tap(); });
+    box.appendChild(d); slotEls.push({ s, d, nm: d.querySelector('.nm') });
+  });
 });
-setTimeout(() => { const bars = document.querySelector('#hud .bars'); if (bars) bars.appendChild(cbar); }, 0);
-function updateCompact() {
-  ICONS.forEach((ic, i) => { const d = icEls[i], f = ic.f(), lb = ic.lb(); d.style.setProperty('--a', `${Math.round((1 - f) * 360)}deg`); d.style.setProperty('--c', ic.c()); d.classList.toggle('ready', ic.r()); const l = d.querySelector('.lb'); if (l.textContent !== lb) l.textContent = lb; });
+document.body.appendChild(hotbar);
+function updateHotbar() {
+  const show = G.playing && !G.paused; hotbar.style.display = show ? 'flex' : 'none'; if (!show) return;
+  slotEls.forEach(({ s, d, nm }) => { const locked = s.lock && !can(s.lock), f = locked ? 0 : s.f(), n = locked ? 'Locked' : s.nm(); d.style.setProperty('--a', `${Math.round((1 - f) * 360)}deg`); d.style.setProperty('--c', s.c()); d.classList.toggle('ready', !locked && s.r()); d.classList.toggle('locked', !!locked); if (nm.textContent !== n) nm.textContent = n; });
 }
 
 // ================= Loop =================
 try { wrenX = upgradeWren(); } catch (e) { console.error(e); wrenX = {}; }
-let last = performance.now(), hinted = false;
+let last = performance.now();
 function loop(now) {
   requestAnimationFrame(loop); const dt = Math.min(0.05, (now - last) / 1000); last = now;
   wrapDmg(); hookOnce();
   try { animateExtras(dt, now / 1000); } catch (e) { console.error(e); }
+  try { updateHotbar(); } catch (e) { console.error(e); }
   if (!live()) return;
-  if (!hinted) { hinted = true; setTimeout(() => { if (G.toast) G.toast(G.touch ? 'Double-tap Roll to Blink · tap the weapon icon to switch · tap a summon again for Team Attack' : 'Double-tap Shift to Blink · Q cycles Blade/Blaster/Kunai · summon key again = Team Attack', 4.5); }, 16000); }
   if (kunaiMode && player.weapon !== 'blaster') setKunai(false);
-  try { affixPoll(dt); combatPoll(dt); flankPoll(dt); updateCompact(); } catch (e) { console.error(e); }
+  try { affixPoll(dt); combatPoll(dt); flankPoll(dt); } catch (e) { console.error(e); }
 }
 requestAnimationFrame(loop);
